@@ -2,16 +2,15 @@ package com.arslan.textgrab
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Rect
 import android.graphics.RectF
-import com.googlecode.tesseract.android.TessBaseAPI
-import java.io.File
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
 
 class ScriptOcr private constructor(
-    private val language: String,
+    private val model: String,
     val margin: Float,
     private val lookAlikes: String,
     private val isScript: (Char) -> Boolean,
@@ -25,117 +24,68 @@ class ScriptOcr private constructor(
 
         private const val SHORT_LINE_CONFIDENCE = 0.9f
 
-        private const val MIN_WORD_CONFIDENCE = 0.3f
-
-        val ARABIC = ScriptOcr("ara", margin = -0.1f, lookAlikes = "") {
+        val ARABIC = ScriptOcr("arabic", margin = -0.1f, lookAlikes = "") {
             it.code.let { c ->
                 c in 0x0600..0x06FF || c in 0x0750..0x077F || c in 0x08A0..0x08FF ||
                     c in 0xFB50..0xFDFF || c in 0xFE70..0xFEFF
             }
         }
 
-        val CYRILLIC = ScriptOcr("rus", margin = 0.17f, lookAlikes = "АВЕЗКМНОРСТУХЅІЈасеорухзкмнтвѕіј") { it.code in 0x0400..0x052F }
+        val CYRILLIC = ScriptOcr("cyrillic", margin = 0.17f, lookAlikes = "АВЕЗКМНОРСТУХЅІЈасеорухзкмнтвѕіј") { it.code in 0x0400..0x052F }
 
         val all = listOf(ARABIC, CYRILLIC)
-    }
 
-    private val lock = Mutex()
-    private var tess: TessBaseAPI? = null
+        suspend fun detect(context: Context, bitmap: Bitmap): List<Rect> = withContext(Dispatchers.Default) {
+            argb(bitmap) { pixels ->
+                PaddleOcr.detect(context, pixels).also { all.forEach { PaddleOcr.load(context, it.model) } }
+            }
+        }
 
-    fun isDistinct(line: Line): Boolean =
-        line.words.any { w -> w.first.any { isScript(it) && it !in lookAlikes } }
+        suspend fun read(context: Context, bitmap: Bitmap, boxes: List<Rect>): List<Pair<ScriptOcr, List<Line>>> =
+            withContext(Dispatchers.Default) {
+                argb(bitmap) { pixels ->
+                    all.map { script ->
+                        async { script to script.blocks(boxes.mapNotNull { PaddleOcr.recognize(context, script.model, pixels, it) }.mapNotNull(script::accept)) }
+                    }.awaitAll()
+                }
+            }
 
-    suspend fun read(context: Context, bitmap: Bitmap): List<Line> = withContext(Dispatchers.Default) {
-        lock.withLock {
-            val api = tess ?: open(context) ?: return@withLock emptyList()
+        private inline fun <T> argb(bitmap: Bitmap, block: (Bitmap) -> T): T {
             val pixels = if (bitmap.config == Bitmap.Config.ARGB_8888) bitmap
             else bitmap.copy(Bitmap.Config.ARGB_8888, false)
             try {
-                api.setImage(pixels)
-                collect(api)
+                return block(pixels)
             } finally {
-                api.clear()
                 if (pixels !== bitmap) pixels.recycle()
             }
         }
     }
 
-    fun release() {
-        if (!lock.tryLock()) return
-        try {
-            tess?.recycle()
-            tess = null
-        } finally {
-            lock.unlock()
-        }
-    }
+    fun isDistinct(line: Line): Boolean =
+        line.words.any { w -> w.first.any { isScript(it) && it !in lookAlikes } }
 
-    private fun open(context: Context): TessBaseAPI? {
-        val root = File(context.noBackupFilesDir, "tesseract")
-        val model = File(root, "tessdata/$language.traineddata")
-        if (!model.exists()) {
-            model.parentFile?.mkdirs()
-            val partial = File(model.path + ".part")
-            context.assets.open("tessdata/$language.traineddata").use { input ->
-                partial.outputStream().use { input.copyTo(it) }
-            }
-            partial.renameTo(model)
-        }
-        val api = TessBaseAPI()
-        if (!api.init(root.absolutePath, language, TessBaseAPI.OEM_LSTM_ONLY)) {
-            api.recycle()
-            android.util.Log.w("TextGrab", "Tesseract failed to load $language")
-            return null
-        }
-        api.pageSegMode = TessBaseAPI.PageSegMode.PSM_AUTO
-        tess = api
-        return api
-    }
-
-    private fun collect(api: TessBaseAPI): List<Line> {
-        api.getUTF8Text()
-        val it = api.resultIterator ?: return emptyList()
-        val lines = ArrayList<Line>()
-        var words = ArrayList<Pair<String, RectF>>()
-        var confSum = 0f
+    private fun blocks(lines: List<Line>): List<Line> {
+        val sorted = lines.sortedBy { it.box.top }
         var block = 0
-        try {
-            it.begin()
-            do {
-                if (it.isAtBeginningOf(TessBaseAPI.PageIteratorLevel.RIL_BLOCK) && lines.isNotEmpty()) block++
-                val text = it.getUTF8Text(TessBaseAPI.PageIteratorLevel.RIL_WORD)?.trim().orEmpty()
-                val conf = it.confidence(TessBaseAPI.PageIteratorLevel.RIL_WORD) / 100f
-                val rect = it.getBoundingRect(TessBaseAPI.PageIteratorLevel.RIL_WORD)
-                if (text.isNotEmpty() && conf >= MIN_WORD_CONFIDENCE && rect != null && !rect.isEmpty) {
-                    words.add(text to RectF(rect))
-                    confSum += conf
-                }
-                if (it.isAtFinalElement(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE, TessBaseAPI.PageIteratorLevel.RIL_WORD)) {
-                    line(words, confSum, block)?.let(lines::add)
-                    words = ArrayList()
-                    confSum = 0f
-                }
-            } while (it.next(TessBaseAPI.PageIteratorLevel.RIL_WORD))
-            line(words, confSum, block)?.let(lines::add)
-        } finally {
-            it.delete()
+        return sorted.mapIndexed { i, line ->
+            val above = sorted.getOrNull(i - 1)
+            if (above != null && line.box.top - above.box.bottom > above.box.height()) block++
+            Line(line.box, line.words, block, line.confidence)
         }
-        return lines
     }
 
-    private fun line(words: List<Pair<String, RectF>>, confSum: Float, block: Int): Line? {
-        if (words.isEmpty()) return null
-        val confidence = confSum / words.size
+    private fun accept(line: Line): Line? {
+        val words = line.words
+        val confidence = line.confidence
         if (confidence < MIN_LINE_CONFIDENCE) return null
         val text = words.joinToString("") { it.first }
         val letters = text.count { it.isLetter() }
         val native = text.count(isScript)
         if (letters == 0 || native * 2 < letters) return null
         val purity = if (confidence < SURE_LINE_CONFIDENCE) 0.9f else 0.7f
-        if (native < 2 || native < purity * text.length) return null
-        if (words.none { w -> w.first.count(isScript) >= 3 }) return null
-        if (words.none { w -> w.first.count(isScript) >= 4 } && confidence < SHORT_LINE_CONFIDENCE) return null
-        val box = RectF(words[0].second).apply { words.forEach { union(it.second) } }
-        return Line(box, words, block, confidence)
+        if (native < 3 || native < purity * text.length) return null
+        if (native < 4 && confidence < SHORT_LINE_CONFIDENCE) return null
+        return line
     }
 }
+

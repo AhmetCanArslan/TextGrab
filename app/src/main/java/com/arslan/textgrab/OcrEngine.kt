@@ -1,6 +1,7 @@
 package com.arslan.textgrab
 
 import android.graphics.Bitmap
+import android.graphics.Rect
 import android.graphics.RectF
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.Text
@@ -15,12 +16,16 @@ import kotlin.coroutines.resumeWithException
 import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 object OcrEngine {
+    private val scope = MainScope()
+
     data class Word(
         val text: String,
         val box: RectF,
@@ -66,7 +71,7 @@ object OcrEngine {
             }
     }
 
-    class Reading(val result: Result, val codes: List<QrScanner.Code>, val lines: List<Line>)
+    class Reading(val result: Result, val codes: List<QrScanner.Code>, val lines: List<Line>, val regions: Deferred<List<Rect>>)
 
     class Line(
         val box: RectF,
@@ -90,6 +95,8 @@ object OcrEngine {
     private const val SHORT_CONFIDENCE = 0.8f
 
     private const val SURE_CONFIDENCE = 0.9f
+
+    private const val SETTLED_CONFIDENCE = 0.7f
 
     private val cjkOptions = listOf(
         ChineseTextRecognizerOptions.Builder().build(),
@@ -122,11 +129,12 @@ object OcrEngine {
         releasePending = false
         latin?.close()
         latin = null
-        ScriptOcr.all.forEach { it.release() }
+        PaddleOcr.release()
         QrScanner.release()
     }
 
     suspend fun read(bitmap: Bitmap): Reading {
+        val regions = detectRegions(bitmap)
         reading++
         try {
             return coroutineScope {
@@ -142,7 +150,7 @@ object OcrEngine {
                 }
                 val lines = recognize(bitmap)
                 val found = codes.await()
-                Reading(buildResult(outside(lines, found)), found, lines)
+                Reading(buildResult(outside(lines, found)), found, lines, regions)
             }
         } finally {
             reading--
@@ -153,9 +161,7 @@ object OcrEngine {
     suspend fun refine(bitmap: Bitmap, read: Reading): Result? {
         reading++
         try {
-            val scripts = coroutineScope {
-                ScriptOcr.all.map { async { it to readScript(it, bitmap) } }.awaitAll()
-            }
+            val scripts = readScripts(bitmap, read)
             val lines = scripts.fold(read.lines) { lines, (reader, script) -> merge(lines, reader, script) }
             return if (lines === read.lines) null else buildResult(outside(lines, read.codes))
         } finally {
@@ -181,8 +187,23 @@ object OcrEngine {
         return best.lines
     }
 
-    private suspend fun readScript(script: ScriptOcr, bitmap: Bitmap): List<ScriptOcr.Line> = try {
-        script.read(App.instance, bitmap)
+    private fun detectRegions(bitmap: Bitmap): Deferred<List<Rect>> {
+        reading++
+        return scope.async {
+            try {
+                ScriptOcr.detect(App.instance, bitmap)
+            } finally {
+                reading--
+                if (reading == 0 && releasePending) release()
+            }
+        }
+    }
+
+    private suspend fun readScripts(bitmap: Bitmap, read: Reading): List<Pair<ScriptOcr, List<ScriptOcr.Line>>> = try {
+        val open = read.regions.await().filterNot { box ->
+            read.lines.any { overlaps(it.box, RectF(box)) && it.confidence >= SETTLED_CONFIDENCE }
+        }
+        ScriptOcr.read(App.instance, bitmap, open)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
