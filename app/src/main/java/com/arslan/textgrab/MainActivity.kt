@@ -372,7 +372,7 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
 
     private fun openImage(uri: Uri, fromCamera: Boolean = false) {
         viewingCameraPhoto = fromCamera
-        setCapturePreview(false)
+        setCapturePreview(fromCamera)
 
         showViewer(loading = true)
         startOcr {
@@ -382,7 +382,12 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
                 } finally {
                     if (fromCamera) cameraFile.delete()
                 }
-                processBitmap(bitmap)
+                showImage(bitmap)
+                if (fromCamera) {
+                    binding.ocrView.playCaptureEntry()
+                    playToolbarEntry()
+                }
+                recognize(bitmap)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -465,11 +470,6 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
     private fun startOcr(block: suspend () -> Unit) {
         ocrJob?.cancel()
         ocrJob = lifecycleScope.launch { block() }
-    }
-
-    private suspend fun processBitmap(bitmap: Bitmap) {
-        showImage(bitmap)
-        recognize(bitmap)
     }
 
     private fun showImage(bitmap: Bitmap) {
