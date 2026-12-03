@@ -206,10 +206,6 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
             currentResult?.fullText?.takeIf { it.isNotBlank() }?.let { shareText(it) }
         }
         binding.btnTextMode.setOnClickListener { showTextSheet() }
-        binding.btnRegion.addOnCheckedChangeListener { _, checked ->
-            binding.ocrView.regionMode = checked
-            if (checked) Snackbar.make(binding.root, R.string.region_hint, Snackbar.LENGTH_SHORT).show()
-        }
         binding.btnTranslateAll.setOnClickListener {
             if (binding.ocrView.translations != null) resetTranslation() else translateScreen()
         }
@@ -230,7 +226,6 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
 
         onBackPressedDispatcher.addCallback(this) {
             when {
-                binding.btnRegion.isChecked -> binding.btnRegion.isChecked = false
                 binding.ocrView.hasSelection() -> binding.ocrView.clearSelection()
                 binding.viewerGroup.isVisible -> onBackFromViewer()
                 else -> closeScreen()
@@ -533,7 +528,6 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
     }
 
     private fun clearViewerContent() {
-        binding.btnRegion.isChecked = false
         ocrJob?.cancel()
         ocrJob = null
         resetTranslation()
@@ -621,7 +615,6 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
     override fun onRegionSelected(region: Rect) {
         val source = currentBitmap ?: return
         val shot = Bitmap.createBitmap(source, region.left, region.top, region.width(), region.height())
-        binding.btnRegion.isChecked = false
         val sheet = BottomSheetDialog(this)
         val view = layoutInflater.inflate(R.layout.sheet_region, null)
         view.findViewById<ImageView>(R.id.regionPreview).setImageBitmap(shot)

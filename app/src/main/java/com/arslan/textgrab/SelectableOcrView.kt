@@ -42,19 +42,31 @@ class SelectableOcrView @JvmOverloads constructor(
         fun onRegionSelected(region: Rect) {}
     }
 
-    var regionMode = false
-        set(value) {
-            if (field == value) return
-            field = value
-            regionPath.rewind()
-            regionDrawing = false
-            if (value) clearSelection()
-            invalidate()
-        }
-
     private val regionPath = Path()
     private val regionBounds = RectF()
     private var regionDrawing = false
+    private val regionClosed = Path()
+    private var tipX = 0f
+    private var tipY = 0f
+
+    private var regionPhase = 0f
+    private var regionDim = 0f
+
+    private var regionFinish = -1f
+    private var finishAnimator: ValueAnimator? = null
+
+    private val regionFx = ValueAnimator.ofFloat(0f, 1f).apply {
+        duration = REGION_SWEEP_MS
+        repeatCount = ValueAnimator.INFINITE
+        interpolator = android.view.animation.LinearInterpolator()
+        addUpdateListener {
+            regionPhase = it.animatedValue as Float
+            regionDim = min(1f, regionDim + REGION_DIM_STEP)
+            invalidate()
+        }
+    }
+
+    private var pinched = false
 
     var listener: Listener? = null
 
@@ -183,18 +195,16 @@ class SelectableOcrView @JvmOverloads constructor(
     }
     private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val regionDimPaint = Paint().apply { color = Color.argb(REGION_DIM_ALPHA, 0, 0, 0) }
+    private val regionSweep = android.graphics.SweepGradient(0f, 0f, REGION_COLORS, null)
+    private val sweepMatrix = Matrix()
     private val regionStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = accentColor
         style = Paint.Style.STROKE
-        strokeWidth = dp(3f)
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
+        shader = regionSweep
     }
-    private val regionFrame = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
-        style = Paint.Style.STROKE
-        strokeWidth = dp(1.5f)
-    }
+    private val tipPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val shimmerPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val clipPath = Path()
     private val tmpRect = RectF()
 
@@ -238,6 +248,7 @@ class SelectableOcrView @JvmOverloads constructor(
     }
 
     fun clear() {
+        resetRegion()
         captureAnimator?.cancel()
         captureAnimator = null
         overlayAnimator?.cancel()
@@ -436,6 +447,18 @@ class SelectableOcrView @JvmOverloads constructor(
         if (selStart != -1) notifySelection()
     }
 
+    private var zoomAnimator: ValueAnimator? = null
+
+    private fun animateZoomTo(target: Float, focusX: Float, focusY: Float) {
+        zoomAnimator?.cancel()
+        zoomAnimator = ValueAnimator.ofFloat(currentScale, target).apply {
+            duration = ZOOM_ANIM_MS
+            interpolator = EMPHASIZED_DECELERATE
+            addUpdateListener { zoomTo(it.animatedValue as Float, focusX, focusY) }
+            start()
+        }
+    }
+
     private fun zoomTo(target: Float, focusX: Float, focusY: Float) {
         val factor = target / currentScale
         currentScale = target
@@ -477,7 +500,7 @@ class SelectableOcrView @JvmOverloads constructor(
             post { if (captureProgress < 1f) animateCaptureTo(1f, EMPHASIZED_DECELERATE) }
         }
 
-        if (regionMode) {
+        if (regionDrawing) {
             drawRegion(canvas)
             return
         }
@@ -496,44 +519,116 @@ class SelectableOcrView @JvmOverloads constructor(
     private fun drawRegion(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
-        if (!regionDrawing) {
-            canvas.drawRect(0f, 0f, w, h, regionDimPaint)
-            return
-        }
+        val f = regionFinish
+        val out = if (f < 0f) 0f else ((f - 0.55f) / 0.45f).coerceIn(0f, 1f)
+        regionDimPaint.alpha = (REGION_DIM_ALPHA * regionDim * (1f - out)).toInt()
+        canvas.drawRect(0f, 0f, w, h, regionDimPaint)
+        regionDimPaint.alpha = REGION_DIM_ALPHA
         regionPath.computeBounds(regionBounds, true)
         val b = regionBounds
-        canvas.drawRect(0f, 0f, w, b.top, regionDimPaint)
-        canvas.drawRect(0f, b.bottom, w, h, regionDimPaint)
-        canvas.drawRect(0f, b.top, b.left, b.bottom, regionDimPaint)
-        canvas.drawRect(b.right, b.top, w, b.bottom, regionDimPaint)
-        canvas.drawRect(b, regionFrame)
-        canvas.drawPath(regionPath, regionStroke)
+
+        if (f >= 0f) {
+            canvas.save()
+            canvas.clipPath(regionClosed)
+            bitmap?.let { canvas.drawBitmap(it, imageMatrix, bitmapPaint) }
+            val band = b.width() * 0.6f + dp(40f)
+            val x = b.left - band + (b.width() + band * 2) * EMPHASIZED_DECELERATE.getInterpolation(min(1f, f / 0.8f))
+            shimmerPaint.shader = android.graphics.LinearGradient(
+                x - band / 2, b.top, x + band / 2, b.bottom,
+                intArrayOf(Color.TRANSPARENT, Color.argb((110 * (1f - out)).toInt(), 255, 255, 255), Color.TRANSPARENT),
+                null, android.graphics.Shader.TileMode.CLAMP,
+            )
+            canvas.drawRect(b, shimmerPaint)
+            canvas.restore()
+        }
+
+        sweepMatrix.setRotate(regionPhase * 360f)
+        sweepMatrix.postTranslate(b.centerX(), b.centerY())
+        regionSweep.setLocalMatrix(sweepMatrix)
+        val grow = 1f + max(0f, f) * 0.6f
+        val fade = if (f < 0f) 1f else 1f - EMPHASIZED_ACCELERATE.getInterpolation(f)
+        for ((width, alpha) in REGION_GLOW) {
+            regionStroke.strokeWidth = dp(width) * grow
+            regionStroke.alpha = (alpha * fade).toInt()
+            canvas.drawPath(if (f >= 0f) regionClosed else regionPath, regionStroke)
+        }
+        if (f < 0f) {
+            val r = dp(22f)
+            tipPaint.shader = android.graphics.RadialGradient(
+                tipX, tipY, r, intArrayOf(Color.WHITE, Color.argb(120, 255, 255, 255), Color.TRANSPARENT),
+                floatArrayOf(0f, 0.25f, 1f), android.graphics.Shader.TileMode.CLAMP,
+            )
+            canvas.drawCircle(tipX, tipY, r, tipPaint)
+        }
+    }
+
+    private fun startRegion(x: Float, y: Float) {
+        finishAnimator?.cancel()
+        regionFinish = -1f
+        regionPath.rewind()
+        regionPath.moveTo(x, y)
+        tipX = x
+        tipY = y
+        regionDrawing = true
+        if (!regionFx.isStarted) regionFx.start()
+        parent?.requestDisallowInterceptTouchEvent(true)
+    }
+
+    private fun resetRegion() {
+        finishAnimator?.cancel()
+        finishAnimator = null
+        regionFx.cancel()
+        regionFinish = -1f
+        regionDim = 0f
+        regionDrawing = false
+        regionPath.rewind()
+        invalidate()
+    }
+
+    private fun finishRegion() {
+        regionPath.computeBounds(regionBounds, true)
+        val region = bitmapRegion(regionBounds) ?: return resetRegion()
+        regionClosed.set(regionPath)
+        regionClosed.close()
+        performHapticFeedback(
+            if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.CONTEXT_CLICK
+        )
+        var cancelled = false
+        finishAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = REGION_FINISH_MS
+            addUpdateListener {
+                regionFinish = it.animatedValue as Float
+                invalidate()
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationCancel(animation: Animator) {
+                    cancelled = true
+                }
+
+                override fun onAnimationEnd(animation: Animator) {
+                    if (cancelled) return
+                    finishAnimator = null
+                    resetRegion()
+                    listener?.onRegionSelected(region)
+                }
+            })
+            start()
+        }
     }
 
     private fun onRegionTouch(event: MotionEvent) {
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                regionPath.rewind()
-                regionPath.moveTo(event.x, event.y)
-                regionDrawing = true
-                parent?.requestDisallowInterceptTouchEvent(true)
-            }
+            MotionEvent.ACTION_DOWN -> startRegion(event.x, event.y)
             MotionEvent.ACTION_MOVE -> if (regionDrawing) {
                 for (i in 0 until event.historySize) {
                     regionPath.lineTo(event.getHistoricalX(i), event.getHistoricalY(i))
                 }
                 regionPath.lineTo(event.x, event.y)
+                tipX = event.x
+                tipY = event.y
             }
-            MotionEvent.ACTION_UP -> if (regionDrawing) {
-                regionPath.computeBounds(regionBounds, true)
-                regionDrawing = false
-                regionPath.rewind()
-                bitmapRegion(regionBounds)?.let { listener?.onRegionSelected(it) }
-            }
-            MotionEvent.ACTION_CANCEL -> {
-                regionDrawing = false
-                regionPath.rewind()
-            }
+            MotionEvent.ACTION_UP -> if (regionDrawing) finishRegion()
+            MotionEvent.ACTION_CANCEL -> resetRegion()
         }
         invalidate()
     }
@@ -808,6 +903,15 @@ class SelectableOcrView @JvmOverloads constructor(
                 e1: MotionEvent?, e2: MotionEvent, dx: Float, dy: Float,
             ): Boolean {
                 if (dragMode != DragMode.NONE || scaleDetector.isInProgress) return false
+                if (e1 != null && !pinched && bitmap != null && currentScale <= fitScale + ZOOM_EPSILON) {
+                    clearSelection()
+                    startRegion(e1.x, e1.y)
+                    regionPath.lineTo(e2.x, e2.y)
+                    tipX = e2.x
+                    tipY = e2.y
+                    invalidate()
+                    return true
+                }
                 imageMatrix.postTranslate(-dx, -dy)
                 onTransformed()
                 return true
@@ -858,16 +962,19 @@ class SelectableOcrView @JvmOverloads constructor(
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (isAnimatingCapture) return true
-        if (regionMode) {
+        if (isAnimatingCapture || regionFinish >= 0f) return true
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                pinched = false
+                zoomAnimator?.cancel()
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> pinched = true
+        }
+        if (regionDrawing) {
             if (event.pointerCount == 1) {
                 onRegionTouch(event)
             } else {
-                if (regionDrawing) {
-                    regionDrawing = false
-                    regionPath.rewind()
-                    invalidate()
-                }
+                if (regionDrawing) resetRegion()
                 scaleDetector.onTouchEvent(event)
             }
             return true
@@ -1004,6 +1111,14 @@ class SelectableOcrView @JvmOverloads constructor(
         private const val CODE_FILL_ALPHA = 0x33
         private const val REGION_DIM_ALPHA = 0x80
         private const val MIN_REGION_DP = 24f
+        private const val REGION_SWEEP_MS = 1600L
+        private const val REGION_FINISH_MS = 650L
+        private const val REGION_DIM_STEP = 0.08f
+        private val REGION_COLORS = intArrayOf(
+            0xFF4285F4.toInt(), 0xFFA142F4.toInt(), 0xFFEA4335.toInt(),
+            0xFFFBBC05.toInt(), 0xFF34A853.toInt(), 0xFF4285F4.toInt(),
+        )
+        private val REGION_GLOW = listOf(22f to 35, 12f to 80, 6f to 170, 3f to 255)
 
         const val CAPTURE_TRANSITION_MS = 420f
 
@@ -1012,6 +1127,7 @@ class SelectableOcrView @JvmOverloads constructor(
         private const val MIN_ZOOM = 0.8f
         private const val MAX_ZOOM = 12f
         private const val DOUBLE_TAP_ZOOM = 2.5f
+        private const val ZOOM_ANIM_MS = 320L
 
         private const val MIN_SCALE_STEP = 0.5f
         private const val MAX_SCALE_STEP = 2f
