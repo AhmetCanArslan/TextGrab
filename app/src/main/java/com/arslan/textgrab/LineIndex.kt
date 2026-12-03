@@ -4,7 +4,6 @@ import android.graphics.RectF
 import kotlin.math.max
 
 class LineIndex(private val words: List<OcrEngine.Word>) {
-
     private val lines: List<Pair<IntRange, RectF>> = buildList {
         var i = 0
         while (i < words.size) {

@@ -10,25 +10,17 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/**
- * Recognition for a script ML Kit lacks, through Tesseract and a bundled model. ML Kit drops
- * Arabic without a trace and reads Cyrillic as Latin look-alikes, so neither can be fixed there.
- */
 class ScriptOcr private constructor(
     private val language: String,
     private val prefKey: String,
-    /** Languages written in this script, for which reading it on every capture is on by default. */
     private val scriptLanguages: Set<String>,
     private val isScript: (Char) -> Boolean,
 ) {
-
     class Line(val box: RectF, val words: List<Pair<String, RectF>>, val blockId: Int, val confidence: Float)
 
     companion object {
-        /** A line Tesseract is less sure of than this is almost always another script misread. */
         private const val MIN_LINE_CONFIDENCE = 0.6f
 
-        /** Below this a line must be almost purely letters of the script to count. */
         private const val SURE_LINE_CONFIDENCE = 0.8f
 
         private const val MIN_WORD_CONFIDENCE = 0.3f
@@ -53,7 +45,6 @@ class ScriptOcr private constructor(
     private val lock = Mutex()
     private var tess: TessBaseAPI? = null
 
-    /** Whether every capture is also read in this script, at the cost of a slower read. */
     fun isEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getBoolean(prefKey, systemUsesScript())
@@ -84,7 +75,6 @@ class ScriptOcr private constructor(
     }
 
     fun release() {
-        // A read in flight holds the lock; it is cheap enough to keep the engine until next time.
         if (!lock.tryLock()) return
         try {
             tess?.recycle()
@@ -117,7 +107,7 @@ class ScriptOcr private constructor(
     }
 
     private fun collect(api: TessBaseAPI): List<Line> {
-        api.getUTF8Text() // runs recognition; the iterator below reads its result
+        api.getUTF8Text()
         val it = api.resultIterator ?: return emptyList()
         val lines = ArrayList<Line>()
         var words = ArrayList<Pair<String, RectF>>()
@@ -153,10 +143,8 @@ class ScriptOcr private constructor(
         if (confidence < MIN_LINE_CONFIDENCE) return null
         val text = words.joinToString("") { it.first }
         val letters = text.count { it.isLetter() }
-        // Mostly letters of the script, or Tesseract is reading another script with the wrong model.
         val native = text.count(isScript)
         if (letters == 0 || native * 2 < letters) return null
-        // Icons read as a few glyphs of the script mixed with digits and symbols.
         val purity = if (confidence < SURE_LINE_CONFIDENCE) 0.9f else 0.7f
         if (native < 2 || native < purity * text.length) return null
         if (words.none { w -> w.first.count(isScript) >= 3 }) return null

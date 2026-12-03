@@ -6,7 +6,6 @@ import android.os.Build
 import android.service.quicksettings.TileService
 
 class ScreenshotTileService : TileService() {
-
     override fun onClick() {
         val intent = Intent(this, CaptureActivity::class.java)
             .putExtra(CaptureActivity.EXTRA_DELAY_MS, SHADE_COLLAPSE_MS)
@@ -24,7 +23,6 @@ class ScreenshotTileService : TileService() {
     }
 
     private companion object {
-
         const val SHADE_COLLAPSE_MS = 500L
     }
 }

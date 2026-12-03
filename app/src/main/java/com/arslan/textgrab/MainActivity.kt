@@ -50,7 +50,6 @@ import kotlin.math.max
 import kotlin.math.min
 
 open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
-
     companion object {
         const val EXTRA_CAPTURED_SCREEN = "com.arslan.textgrab.CAPTURED_SCREEN"
         const val ACTION_CAMERA_PHOTO = "com.arslan.textgrab.action.CAMERA_PHOTO"
@@ -66,7 +65,6 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
 
         private const val TOOLBAR_SLIDE_FALLBACK_PX = 96
 
-        /** What a QR code may hand to another app; anything else is only shown as text. */
         private val OPENABLE_SCHEMES = setOf("http", "https", "mailto", "tel", "sms", "smsto", "geo")
     }
 
@@ -84,7 +82,6 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
             if (uri != null) openImage(uri)
         }
 
-    /** A cropped region waiting on the storage permission before it can be saved. */
     private var pendingSave: Bitmap? = null
 
     private val requestStorage =
@@ -97,7 +94,6 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
 
     private val cameraFile by lazy { CameraActivity.photoFile(this) }
 
-    /** Opened by the camera shortcut's photo: the home screen is never part of this session. */
     private var launchedForCamera = false
     private var cameraOpen = false
     private var viewingCameraPhoto = false
@@ -236,7 +232,6 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         }
 
         if (savedInstanceState != null) {
-            // A restored activity gets the photo intent again; that photo was already consumed.
             if (intent.action == ACTION_CAMERA_PHOTO) intent.action = Intent.ACTION_MAIN
             cameraOpen = savedInstanceState.getBoolean(STATE_CAMERA_OPEN)
             launchedForCamera = cameraOpen && savedInstanceState.getBoolean(STATE_LAUNCHED_FOR_CAMERA)
@@ -274,7 +269,6 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         applySegmentShapes(binding.btnAccessibility, binding.btnSetAssistant)
     }
 
-    /** Gives a segmented list its M3 first/middle/last corner shapes for the rows in view. */
     private fun bindScriptRow(row: View, switch: MaterialSwitch, script: ScriptOcr) {
         switch.isChecked = script.isEnabled(this)
         row.setOnClickListener {
@@ -357,7 +351,6 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
                 } else if (this is CaptureViewerActivity) finish() else showHome()
             }
             else -> {
-
                 CaptureHolder.take()?.reading?.cancel()
                 when {
                     photoTaken -> {
@@ -377,7 +370,6 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         takePhoto.launch(Intent(this, CameraActivity::class.java))
     }
 
-    /** Nothing shows behind the camera, so neither home nor a stale photo flashes when it closes. */
     private fun showCameraPending() {
         clearViewerContent()
         viewingCameraPhoto = false
@@ -433,10 +425,8 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         }
     }
 
-    /** Back-exit: a capture viewer also drops its recents card; the main app just finishes. */
     private fun closeScreen() = if (this is CaptureViewerActivity) finishAndRemoveTask() else finish()
 
-    /** Drops the recents card right away, so it doesn't linger while the exit animation plays. */
     private fun hideFromRecents() {
         if (this !is CaptureViewerActivity) return
         getSystemService(ActivityManager::class.java)?.appTasks?.forEach { it.setExcludeFromRecents(true) }
@@ -483,7 +473,6 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
     }
 
     private fun showImage(bitmap: Bitmap) {
-
         resetTranslation()
         binding.selectionToolbar.isVisible = false
         for (v in arrayOf(binding.topBar, binding.ocrProgress, binding.selectionToolbar)) {
@@ -498,7 +487,6 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         showViewer(loading = false)
     }
 
-    /** [pending] is a read already started for [bitmap], as for a screen capture. */
     private suspend fun recognize(bitmap: Bitmap, pending: Deferred<OcrEngine.Reading>? = null) {
         binding.ocrProgress.show()
         try {

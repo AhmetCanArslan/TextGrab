@@ -11,7 +11,6 @@
         <item name="postSplashScreenTheme">@style/Theme.TextGrab</item>
     </style>
 
-    <!-- Black from the first frame, so a cold start from the shortcut never flashes the app surface. -->
     <style name="Theme.TextGrab.Camera">
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:windowSplashScreenBackground" tools:targetApi="31">@android:color/black</item>

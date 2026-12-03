@@ -14,9 +14,7 @@ import android.os.IBinder
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 
-/** Holds the media projection that captures the screen before Android 11. */
 class ProjectionService : Service() {
-
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -25,7 +23,6 @@ class ProjectionService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        // Android 10 only hands out the projection to a foreground service of this type.
         ServiceCompat.startForeground(
             this, NOTIFICATION_ID, notification(),
             if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0
@@ -70,7 +67,6 @@ class ProjectionService : Service() {
     }
 
     companion object {
-
         private const val CHANNEL = "capture"
         private const val NOTIFICATION_ID = 1
         private const val ACTION_STOP = "com.arslan.textgrab.action.STOP_CAPTURE"

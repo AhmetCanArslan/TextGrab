@@ -19,7 +19,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 
 object MlKitEngine : TranslationEngine {
-
     private const val MAX_CHARS = 300
 
     private const val MAX_PARALLEL = 4
@@ -63,7 +62,6 @@ object MlKitEngine : TranslationEngine {
     private val warmLock = Mutex()
     @Volatile private var warmed = false
 
-    // The native lib aborts if two translators run their first init at once.
     private suspend fun warmUp(clients: Collection<MlTranslator>) {
         if (warmed || clients.size < 2) return
         warmLock.withLock {
@@ -173,7 +171,6 @@ object MlKitEngine : TranslationEngine {
         val c = text[at]
         val next = text.getOrNull(at + 1)
         if (c == '.') {
-
             if (text.getOrNull(at - 1)?.isDigit() == true && next?.isDigit() == true) return false
 
             var j = at - 1

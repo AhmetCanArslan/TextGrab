@@ -24,7 +24,6 @@ interface TranslationEngine {
 class TranslationException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 object EngineSettings {
-
     const val ON_DEVICE = "on_device"
     const val DEEPL = "deepl"
     const val GOOGLE = "google"
@@ -184,7 +183,6 @@ object EngineSettings {
 }
 
 internal object Http {
-
     private const val CONNECT_TIMEOUT_MS = 15_000
     private const val READ_TIMEOUT_MS = 90_000
 

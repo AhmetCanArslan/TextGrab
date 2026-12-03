@@ -10,7 +10,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 object ImageLoader {
-
     private const val MAX_DIMENSION = 3200
 
     suspend fun load(context: Context, uri: Uri): Bitmap = withContext(Dispatchers.IO) {

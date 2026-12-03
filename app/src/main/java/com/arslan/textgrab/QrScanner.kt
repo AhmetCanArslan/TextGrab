@@ -9,7 +9,6 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 
 object QrScanner {
-
     data class Code(val text: String, val box: RectF)
 
     private val options = BarcodeScannerOptions.Builder()

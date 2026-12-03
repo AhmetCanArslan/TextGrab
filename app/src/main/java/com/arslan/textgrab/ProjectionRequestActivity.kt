@@ -5,9 +5,7 @@ import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 
-/** Invisible host for the system's screen capture prompt. */
 class ProjectionRequestActivity : Activity() {
-
     private var answered = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,7 +44,6 @@ class ProjectionRequestActivity : Activity() {
     }
 
     private companion object {
-
         const val REQUEST_CAPTURE = 1
     }
 }

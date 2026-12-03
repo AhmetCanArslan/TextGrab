@@ -25,8 +25,6 @@ internal fun isCjk(c: Char): Boolean = c.code.let {
 }
 
 object Translator {
-
-    /** A multi-line paragraph's translation, to be laid out across all of its lines at once. */
     class Block(val lines: List<Int>, val text: String)
 
     class Outcome(val lines: List<String?>, val sources: Set<String>, val blocks: List<Block> = emptyList())
@@ -38,26 +36,20 @@ object Translator {
 
     private const val MIN_IDENTIFY_CONFIDENCE = 0.5f
 
-    /** Short snippets identify poorly, so only a strong guess is allowed to override the screen. */
     private const val SHORT_IDENTIFY_CONFIDENCE = 0.7f
 
-    /** How much of the screen a second language must account for to be usable as a fallback. */
     private const val MIN_SECONDARY_CONFIDENCE = 0.2f
 
     private const val MAX_LINE_GAP = 0.9f
 
     private const val MIN_HEIGHT_RATIO = 0.7f
 
-    /** The widest gap, in line heights, any paragraph is allowed however loosely it is set. */
     private const val MAX_LOOSE_GAP = 1.6f
 
-    /** How far past its usual line spacing a paragraph may stretch before a gap ends it. */
     private const val SPACING_SLACK = 1.4f
 
-    /** Gap allowed when the sentence plainly runs on into the next line. */
     private const val RUN_ON_GAP = 1.3f
 
-    /** How far, in line heights, a split-off piece of a line may sit from the rest of it. */
     private const val MAX_FRAGMENT_GAP = 1.2f
 
     private val NUMERIC = Regex(
@@ -110,10 +102,6 @@ object Translator {
         val screen = screenLanguages(result.fullText)
         val screenLanguage = screen.firstOrNull()?.first ?: TranslateLanguage.ENGLISH
 
-        // When the screen as a whole reads as the target language, anything the identifier is
-        // unsure about would inherit the target and be dropped from [pending] - which is how
-        // short labels in another language end up never being translated. Fall back to the
-        // strongest other language on screen instead.
         val fallback = if (screenLanguage != target) {
             screenLanguage
         } else {
@@ -158,11 +146,6 @@ object Translator {
     private fun paragraphs(result: OcrEngine.Result, texts: List<String>): List<Paragraph> {
         val rows = rowOfLine(result)
         val spacing = blockSpacing(result, rows)
-        // Lines arrive row by row, so a paragraph's lines are interleaved with whatever else
-        // shares those rows: a side badge, a button, a word OCR split off the end of the line.
-        // Each line therefore joins whichever open paragraph it continues, rather than only the
-        // line read just before it - otherwise a single stray label cuts a paragraph into
-        // per-line fragments that are translated without each other's context.
         val runs = ArrayList<MutableList<Int>>()
         for (id in texts.indices) {
             if (isUntranslatable(texts[id])) continue
@@ -182,12 +165,6 @@ object Translator {
         }.filter { it.text.isNotBlank() }
     }
 
-    /**
-     * OCR sometimes splits a line in two ("... at work" + "I"). The piece that is not the
-     * paragraph's own column reads as a one-line paragraph of its own; fold it back into the
-     * multi-line paragraph it sits beside. The paragraph's last row is left alone, since what
-     * follows a paragraph there is as likely a separate control ("See more").
-     */
     private fun absorbFragments(
         result: OcrEngine.Result,
         rows: IntArray,
@@ -221,10 +198,6 @@ object Translator {
         return rows
     }
 
-    /**
-     * Each OCR block's usual gap between lines, in line heights. Apps set text anywhere from
-     * cramped to airy, so one fixed threshold either splits loose paragraphs or merges tight lists.
-     */
     private fun blockSpacing(result: OcrEngine.Result, rows: IntArray): Map<Int, Float> {
         val gaps = HashMap<Int, MutableList<Float>>()
         val byBlock = result.lineBoxes.indices.groupBy { result.lineBlocks[it] }
@@ -250,7 +223,6 @@ object Translator {
         prev: Int,
         id: Int,
     ): Boolean {
-
         if (rows[prev] == rows[id]) return false
 
         if (BULLET.containsMatchIn(texts[id].trimStart())) return false
@@ -269,7 +241,6 @@ object Translator {
         val sameBlock = result.lineBlocks[prev] == result.lineBlocks[id]
         val prevText = texts[prev].trimEnd()
         val nextText = texts[id].trimStart()
-        // "...and the" / "rest of it": the sentence is not done, so the line break is not a paragraph's.
         val runsOn = prevText.lastOrNull()?.let { it.isLetter() || it == ',' } == true &&
             nextText.firstOrNull()?.isLowerCase() == true
 
@@ -280,14 +251,12 @@ object Translator {
         if (runsOn) allowed = max(allowed, RUN_ON_GAP)
         if (gap > min(allowed, MAX_LOOSE_GAP) * height) return false
 
-        // Same left edge, or both centred on one axis: a column even when the widths differ a lot.
         val aligned = kotlin.math.abs(a.left - b.left) <= 0.6f * height ||
             kotlin.math.abs(a.right - b.right) <= 0.6f * height ||
             kotlin.math.abs(a.centerX() - b.centerX()) <= 0.6f * height
         val overlap = min(a.right, b.right) - max(a.left, b.left)
         if (overlap <= 0f || (!aligned && overlap < 0.4f * min(a.width(), b.width()))) return false
 
-        // A sentence that ends well short of the line below closes its paragraph.
         if (!runsOn && prevText.lastOrNull()?.let { it in SENTENCE_END } == true &&
             a.width() < 0.6f * b.width()
         ) return false
@@ -313,7 +282,6 @@ object Translator {
                 sb.setLength(sb.length - 1)
                 sb.append(t)
             } else if (isCjk(sb.last()) && t.first().let { isCjk(it) || it in SENTENCE_END }) {
-
                 sb.append(t)
             } else {
                 sb.append(' ').append(t)
@@ -335,7 +303,6 @@ object Translator {
         var used = 0f
         var boundary = total * widths[0] / sumWidth
         for (token in tokens) {
-
             while (line < widths.size - 1 && used + token.length / 2f > boundary) {
                 line++
                 boundary += total * widths[line] / sumWidth
@@ -347,7 +314,6 @@ object Translator {
         return out.map { it.toString() }
     }
 
-    /** Every language on screen that ML Kit can translate, strongest first. */
     private suspend fun screenLanguages(text: String): List<Pair<String, Float>> =
         candidates(text).mapNotNull { (tag, confidence) ->
             TranslateLanguage.fromLanguageTag(tag)?.let { it to confidence }
@@ -371,8 +337,6 @@ object Translator {
         }
         if (confidence >= floor) return code
 
-        // Weak guess: trust the screen, but never turn a snippet the identifier already reads
-        // as the target language into something to translate.
         return if (code == target) target else if (code == screenLanguage) screenLanguage else fallback
     }
 

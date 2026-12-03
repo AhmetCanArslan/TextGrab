@@ -7,7 +7,6 @@ import android.graphics.Paint
 import kotlin.math.max
 
 class BlurredBackdrop(src: Bitmap) {
-
     private val blurred: Bitmap
     private val matrix = Matrix()
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)

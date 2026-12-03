@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Compact sizes for narrow phones (360dp); values-w400dp restores the roomier ones. -->
 <resources>
     <dimen name="home_gutter">12dp</dimen>
     <dimen name="home_logo">36dp</dimen>

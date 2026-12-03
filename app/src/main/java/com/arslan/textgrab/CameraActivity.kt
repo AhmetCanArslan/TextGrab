@@ -24,15 +24,7 @@ import androidx.core.view.updatePadding
 import com.arslan.textgrab.databinding.ActivityCameraBinding
 import java.io.File
 
-/**
- * In-app viewfinder: saves one photo to [photoFile]. Started for a result it finishes with
- * RESULT_OK; started on its own (the launcher shortcut) it hands the photo to [MainActivity], so
- * the shortcut opens straight into the camera with nothing in between. Its own task affinity
- * keeps that shortcut session out of the app's main task, so the launcher icon still opens home
- * instead of resuming the camera. Exported behind the DUMP permission so adb can start it too.
- */
 class CameraActivity : AppCompatActivity() {
-
     companion object {
         fun photoFile(context: Context) = File(context.cacheDir, "camera/photo.jpg")
     }

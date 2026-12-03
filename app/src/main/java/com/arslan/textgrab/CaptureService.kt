@@ -12,13 +12,7 @@ import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 
-/**
- * Takes the screenshots. Being a bound accessibility service also keeps the process from being
- * killed in the background, so the tile, the assist gesture and the adb trigger open without a
- * cold start. It listens to no accessibility events and cannot read window content.
- */
 class CaptureService : AccessibilityService() {
-
     override fun onServiceConnected() {
         instance.value = this
         ScreenCapture.prewarm(this)
@@ -58,7 +52,6 @@ class CaptureService : AccessibilityService() {
     }
 
     companion object {
-
         val instance = MutableStateFlow<CaptureService?>(null)
     }
 }

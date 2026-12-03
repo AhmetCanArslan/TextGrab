@@ -17,13 +17,7 @@ import android.view.WindowManager
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 
-/**
- * Screen capture before Android 11, where accessibility services cannot take screenshots.
- * The user grants a media projection once; [ProjectionService] keeps it, and the process, alive
- * until they stop it, and every capture mirrors the screen into a short-lived virtual display.
- */
 object ProjectionCapture {
-
     private const val CONSENT_TIMEOUT_MS = 120_000L
     private const val FRAME_TIMEOUT_MS = 2_000L
 
@@ -36,7 +30,6 @@ object ProjectionCapture {
 
     val isReady: Boolean get() = projection != null
 
-    /** Shows the system's capture prompt; true once the projection is held. */
     suspend fun request(context: Context): Boolean {
         if (isReady) return true
         val pending = consent?.takeIf { it.isActive } ?: CompletableDeferred<Boolean>().also {
@@ -48,7 +41,6 @@ object ProjectionCapture {
         return withTimeoutOrNull(CONSENT_TIMEOUT_MS) { pending.await() } == true
     }
 
-    /** Called by [ProjectionService] with the granted projection, or null when it is refused. */
     fun attach(context: Context, granted: MediaProjection?) {
         if (granted != null) {
             projection?.stop()
@@ -94,7 +86,6 @@ object ProjectionCapture {
         if (display == null) frame.complete(null)
 
         val bitmap = withTimeoutOrNull(FRAME_TIMEOUT_MS) { frame.await() }
-        // On the frame thread, so it cannot close the reader while a frame is being copied.
         frames.post {
             display?.release()
             reader.close()

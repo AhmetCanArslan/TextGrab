@@ -5,7 +5,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
-    <!-- Screen capture before Android 11 runs through a media projection service. -->
     <uses-permission
         android:name="android.permission.FOREGROUND_SERVICE"
         android:maxSdkVersion="29" />
@@ -13,7 +12,6 @@
         android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"
         android:maxSdkVersion="29" />
 
-    <!-- Saving a cropped region to the gallery; newer versions need no permission for that. -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />

@@ -67,7 +67,6 @@ class TranslationEngineSheet(
         configure.setOnClickListener { configure(info) }
 
         row.setOnClickListener {
-
             if (!ready) {
                 configure(info)
             } else {

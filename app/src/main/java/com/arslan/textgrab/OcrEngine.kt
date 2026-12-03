@@ -20,7 +20,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 object OcrEngine {
-
     data class Word(
         val text: String,
         val box: RectF,
@@ -40,7 +39,6 @@ object OcrEngine {
             val sb = StringBuilder()
             for (i in start..end) {
                 if (i > start) {
-
                     sb.append(if (words[i - 1].rowId != words[i].rowId) "\n" else " ")
                 }
                 sb.append(words[i].text)
@@ -68,7 +66,6 @@ object OcrEngine {
         val confidence: Float,
     )
 
-    /** [doubtful]: a word of real length read without confidence, the mark of a script ML Kit lacks. */
     private class Scored(
         val lines: List<Line>,
         val score: Float,
@@ -86,7 +83,6 @@ object OcrEngine {
 
     private const val SURE_CONFIDENCE = 0.9f
 
-    /** How much surer ML Kit must be to keep a region a script reader also read. */
     private const val SCRIPT_MARGIN = 0.1f
 
     private const val DOUBTFUL_LETTERS = 3
@@ -102,11 +98,9 @@ object OcrEngine {
     private fun latin(): TextRecognizer =
         latin ?: TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).also { latin = it }
 
-    /** Reads in flight; the models stay loaded until the last one finishes. */
     private var reading = 0
     private var releasePending = false
 
-    /** Loads the models in the background, so the first image does not pay for it. */
     fun warmUp() {
         if (latin != null) return
         val bmp = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
@@ -116,7 +110,6 @@ object OcrEngine {
             .addOnCompleteListener { bmp.recycle() }
     }
 
-    /** Frees the models' memory, or does so once the reads in flight are done. */
     fun release() {
         if (reading > 0) {
             releasePending = true
@@ -129,12 +122,10 @@ object OcrEngine {
         QrScanner.release()
     }
 
-    /** Text and QR codes of [bitmap]; both models run side by side. */
     suspend fun read(bitmap: Bitmap): Reading {
         reading++
         try {
             return coroutineScope {
-                // A QR code that fails to scan must not cost the user the text around it.
                 val codes = async {
                     try {
                         QrScanner.scan(bitmap)
@@ -154,13 +145,9 @@ object OcrEngine {
         }
     }
 
-    /** Lines centred inside [exclude] are dropped: the modules of a QR code read as junk text. */
     private suspend fun recognize(bitmap: Bitmap, exclude: suspend () -> List<RectF>): Result {
         val image = InputImage.fromBitmap(bitmap, 0)
         return coroutineScope {
-            // ML Kit drops Arabic without a trace and reads Cyrillic as Latin look-alikes, so
-            // neither can be told apart from a clean read. Read them alongside when asked to,
-            // or when ML Kit is unsure of anything word-sized.
             val scripts = ScriptOcr.all.associateWith { script ->
                 if (script.isEnabled(App.instance)) async { readScript(script, bitmap) } else null
             }.toMutableMap()
@@ -194,11 +181,8 @@ object OcrEngine {
         emptyList()
     }
 
-    /** Each region keeps whichever recognizer was surer of it, so mixed screens read both. */
     private fun merge(lines: List<Line>, script: List<ScriptOcr.Line>): List<Line> {
         if (script.isEmpty()) return lines
-        // A script reader only keeps lines that are mostly its own letters, so where it does
-        // it gets the benefit of the doubt over ML Kit's look-alike reading.
         val kept = script.filter { a ->
             lines.none { overlaps(it.box, a.box) && it.confidence >= a.confidence + SCRIPT_MARGIN }
         }
@@ -267,13 +251,11 @@ object OcrEngine {
         if (c < MIN_CONFIDENCE) return true
         val letters = t.count { it.isLetterOrDigit() }
 
-        // Icons come back as symbol runs or a stray glyph or two, read without much certainty.
         if (letters * 2 < t.length && c < SURE_CONFIDENCE) return true
         if (t.length <= 2 && c < SHORT_CONFIDENCE) return true
         return false
     }
 
-    /** A row of icons reads as several short, uncertain tokens; real text rarely does. */
     private fun isIconRow(words: List<Pair<String, RectF>>, confidence: Float): Boolean =
         confidence < SHORT_CONFIDENCE && words.all { it.first.count(Char::isLetterOrDigit) <= 2 }
 
@@ -289,7 +271,6 @@ object OcrEngine {
         val lineBlocks = ArrayList<Int>()
         var lineId = 0
         rows.forEachIndexed { rowId, row ->
-            // Right-to-left text reads from the right edge, both within a line and across a row.
             val rtl = row.map { isRtl(it.words) }
             val rowRtl = rtl.count { it } * 2 > row.size
             val ordered = row.indices.sortedBy { if (rowRtl) -row[it].box.right else row[it].box.left }

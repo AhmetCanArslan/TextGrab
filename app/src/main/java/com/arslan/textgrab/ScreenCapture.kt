@@ -25,10 +25,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 object CaptureHolder {
-
     private const val MAX_AGE_MS = 30_000L
 
-    /** A screenshot and its text, read while the viewer is still starting. */
     class Capture(val bitmap: Bitmap, val reading: Deferred<OcrEngine.Reading>)
 
     private var capture: Capture? = null
@@ -52,7 +50,6 @@ object CaptureHolder {
 }
 
 object ScreenCapture {
-
     private const val CONNECT_TIMEOUT_MS = 8_000L
     private const val CAPTURE_RETRY_MS = 400L
     private const val CONSENT_DISMISS_MS = 400L
@@ -60,10 +57,6 @@ object ScreenCapture {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null
 
-    /**
-     * Accessibility services can take screenshots from Android 11 on; before that the capture
-     * goes through a media projection the user grants on the first capture.
-     */
     val viaAccessibility: Boolean get() = Build.VERSION.SDK_INT >= 30
 
     fun isEnabled(context: Context): Boolean {
@@ -89,7 +82,6 @@ object ScreenCapture {
                 }
                 launcher = service
                 if (delayMs > 0) {
-                    // The models load while the shade or the assist gesture gets out of the way.
                     OcrEngine.warmUp()
                     delay(delayMs)
                 }
@@ -99,7 +91,6 @@ object ScreenCapture {
                 OcrEngine.warmUp()
                 if (!ProjectionCapture.isReady) {
                     if (!ProjectionCapture.request(app)) return@launch
-                    // The shade is long gone by now; only the prompt has to fade out.
                     delay(CONSENT_DISMISS_MS)
                 } else if (delayMs > 0) {
                     delay(delayMs)
@@ -110,7 +101,6 @@ object ScreenCapture {
                 Toast.makeText(app, R.string.capture_failed, Toast.LENGTH_SHORT).show()
                 return@launch
             }
-            // Dispatched rather than immediate, so the viewer is asked for before the models load.
             val reading = scope.async(Dispatchers.Main) { OcrEngine.read(bitmap) }
             CaptureHolder.put(CaptureHolder.Capture(bitmap, reading))
             runCatching { launcher.startActivity(viewerIntent(app)) }.onFailure {
@@ -120,18 +110,12 @@ object ScreenCapture {
         }.also { job = it }
     }
 
-    /** The first screenshot right after the service binds can fail; one more try covers it. */
     private suspend fun retryOnce(capture: suspend () -> Bitmap?): Bitmap? =
         capture() ?: run {
             delay(CAPTURE_RETRY_MS)
             capture()
         }
 
-    /**
-     * Loads the viewer's classes and the OCR libraries once the service binds, which after a
-     * reboot or a background kill happens well before the first capture. Without it that capture
-     * pays for them while the user waits, and after a reboot the app's code is not compiled yet.
-     */
     fun prewarm(context: Context) {
         if (job?.isActive == true) return
         val themed = ContextThemeWrapper(context.applicationContext, R.style.Theme_TextGrab)
@@ -147,7 +131,6 @@ object ScreenCapture {
         }
     }
 
-    /** After a cold start the system needs a moment to rebind the enabled service. */
     private suspend fun connect(context: Context): CaptureService? {
         if (!isEnabled(context)) return null
         return withTimeoutOrNull(CONNECT_TIMEOUT_MS) { CaptureService.instance.filterNotNull().first() }

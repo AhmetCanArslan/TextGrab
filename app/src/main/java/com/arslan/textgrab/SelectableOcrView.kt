@@ -34,18 +34,14 @@ class SelectableOcrView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
 ) : View(context, attrs) {
-
     interface Listener {
-
         fun onSelectionChanged(text: String?, anchor: RectF?)
 
         fun onCodeTapped(code: QrScanner.Code)
 
-        /** The bounding box, in bitmap pixels, of a shape the user drew in region mode. */
         fun onRegionSelected(region: Rect) {}
     }
 
-    /** While on, a finger draw marks a region of the image instead of selecting text. */
     var regionMode = false
         set(value) {
             if (field == value) return
@@ -74,11 +70,9 @@ class SelectableOcrView @JvmOverloads constructor(
         set(value) {
             if (field == value) return
             field = value
-            // A toolbar relayout must not yank the image out of the zoom the user chose.
             if (isUserZoomed) onTransformed() else refit()
         }
 
-    /** Paragraphs set before [translations], drawn reflowed over their lines rather than line by line. */
     var translationBlocks: List<Translator.Block> = emptyList()
 
     var translations: List<String?>? = null
@@ -96,7 +90,6 @@ class SelectableOcrView @JvmOverloads constructor(
             invalidate()
         }
 
-    /** What is currently painted: outlives [translations] for the duration of the fade-out. */
     private var drawnTranslations: List<String?>? = null
 
     private var overlayColors: List<Pair<Int, Int>>? = null
@@ -113,7 +106,6 @@ class SelectableOcrView @JvmOverloads constructor(
 
     private var overlayBlocks: List<DrawnBlock> = emptyList()
 
-    /** Sampled from the image only, so it survives translate toggles. */
     private var lineColorCache: List<Pair<Int, Int>>? = null
 
     private var overlayAlpha = 0f
@@ -236,8 +228,6 @@ class SelectableOcrView @JvmOverloads constructor(
         result = ocr
         lines = LineIndex(ocr.words)
         codes = qr
-        // Colours are sampled per line box, so a new result invalidates them even
-        // when the bitmap is the same instance.
         lineColorCache = null
         if (!sameImage) backdrop = if (capturePreview) BlurredBackdrop(bmp) else null
         selStart = -1
@@ -471,7 +461,6 @@ class SelectableOcrView @JvmOverloads constructor(
         if (bmp == null) return
 
         if (blur != null) {
-
             val radius = dp(PREVIEW_CORNER_RADIUS_DP) * captureProgress
             clipPath.rewind()
             clipPath.addRoundRect(mappedImageRect()!!, radius, radius, Path.Direction.CW)
@@ -513,7 +502,6 @@ class SelectableOcrView @JvmOverloads constructor(
         }
         regionPath.computeBounds(regionBounds, true)
         val b = regionBounds
-        // Dim everything but the box that will be cut out, so the result is visible while drawing.
         canvas.drawRect(0f, 0f, w, b.top, regionDimPaint)
         canvas.drawRect(0f, b.bottom, w, h, regionDimPaint)
         canvas.drawRect(0f, b.top, b.left, b.bottom, regionDimPaint)
@@ -550,7 +538,6 @@ class SelectableOcrView @JvmOverloads constructor(
         invalidate()
     }
 
-    /** [viewBox] in bitmap pixels, clipped to the image; null when it is too small to mean anything. */
     private fun bitmapRegion(viewBox: RectF): Rect? {
         val bmp = bitmap ?: return null
         if (viewBox.width() < dp(MIN_REGION_DP) || viewBox.height() < dp(MIN_REGION_DP)) return null
@@ -604,7 +591,6 @@ class SelectableOcrView @JvmOverloads constructor(
             overlayTextPaint.textScaleX = styles[i].second
             val fm = overlayTextPaint.fontMetrics
             val baseline = box.centerY() - (fm.ascent + fm.descent) / 2f
-            // A right-to-left translation hugs the right edge, where its reader starts.
             val rtl = isRtl(text)
             overlayTextPaint.textAlign = if (rtl) Paint.Align.RIGHT else Paint.Align.LEFT
             canvas.drawText(text, if (rtl) box.right else box.left, baseline, overlayTextPaint)
@@ -621,11 +607,6 @@ class SelectableOcrView @JvmOverloads constructor(
         return false
     }
 
-    /**
-     * Lays a paragraph's translation out across the union of its lines, the way a reader would
-     * set it, instead of cutting it at the original line breaks - which split words and phrases
-     * apart and squeezed whatever did not fit.
-     */
     private fun layoutBlocks(blocks: List<Translator.Block>, colors: List<Pair<Int, Int>>): List<DrawnBlock> {
         val r = result ?: return emptyList()
         return blocks.mapNotNull { block ->
@@ -654,7 +635,6 @@ class SelectableOcrView @JvmOverloads constructor(
                 if (layout.height <= box.height() * 1.05f || size <= start * MIN_TEXT_SHRINK) break
                 size *= 0.92f
             }
-            // Text that still runs long gets room below rather than being clipped.
             if (layout.height > box.height()) box.bottom = box.top + layout.height
             DrawnBlock(box, colors[ids[0]].first, layout, paint, ids)
         }
@@ -807,8 +787,6 @@ class SelectableOcrView @JvmOverloads constructor(
             override fun onScale(detector: ScaleGestureDetector): Boolean {
                 if (dragMode != DragMode.NONE) return true
 
-                // Fingers that sit almost on top of each other make the detector report
-                // wild factors; ignoring those keeps a pinch from snapping to max zoom.
                 if (detector.previousSpan < minPinchSpan || detector.currentSpan < minPinchSpan) {
                     return true
                 }
@@ -874,21 +852,17 @@ class SelectableOcrView @JvmOverloads constructor(
 
     init {
         gestureDetector.setIsLongpressEnabled(true)
-        // Quick scale (double tap + drag) fights the double-tap-to-zoom below and can jump
-        // straight to max zoom on a sloppy tap.
         scaleDetector.isQuickScaleEnabled = false
         scaleDetector.isStylusScaleEnabled = false
     }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
-
         if (isAnimatingCapture) return true
         if (regionMode) {
             if (event.pointerCount == 1) {
                 onRegionTouch(event)
             } else {
-                // A second finger means a pinch: drop the stroke and let the image zoom.
                 if (regionDrawing) {
                     regionDrawing = false
                     regionPath.rewind()
@@ -907,7 +881,6 @@ class SelectableOcrView @JvmOverloads constructor(
                     else -> DragMode.NONE
                 }
                 if (dragMode != DragMode.NONE) {
-
                     val start = dragMode == DragMode.HANDLE_START
                     val box = handleWordRect(start)
                     dragOffsetX = (if (start) box.left else box.right) - event.x
@@ -950,7 +923,6 @@ class SelectableOcrView @JvmOverloads constructor(
             }
             DragMode.HANDLE_START -> {
                 if (nearest <= selEnd) selStart = nearest else {
-
                     selStart = selEnd
                     selEnd = nearest
                     dragMode = DragMode.HANDLE_END
@@ -1033,7 +1005,6 @@ class SelectableOcrView @JvmOverloads constructor(
         private const val REGION_DIM_ALPHA = 0x80
         private const val MIN_REGION_DP = 24f
 
-
         const val CAPTURE_TRANSITION_MS = 420f
 
         private const val ZOOM_EPSILON = 0.001f
@@ -1042,7 +1013,6 @@ class SelectableOcrView @JvmOverloads constructor(
         private const val MAX_ZOOM = 12f
         private const val DOUBLE_TAP_ZOOM = 2.5f
 
-        /** Per-event clamp: a single pinch frame can never more than double or halve the zoom. */
         private const val MIN_SCALE_STEP = 0.5f
         private const val MAX_SCALE_STEP = 2f
 

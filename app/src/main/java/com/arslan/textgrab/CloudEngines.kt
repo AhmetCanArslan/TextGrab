@@ -6,7 +6,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class DeepLEngine(private val config: EngineSettings.Config) : TranslationEngine {
-
     private val batchSize = 40
 
     override suspend fun translate(request: TranslationRequest): List<String> {
@@ -51,7 +50,6 @@ class DeepLEngine(private val config: EngineSettings.Config) : TranslationEngine
             )
 
     private companion object {
-
         val TARGET = mapOf("en" to "EN-US", "pt" to "PT-BR", "no" to "NB", "zh" to "ZH")
         val SOURCE = mapOf("no" to "NB")
         val SUPPORTED_TARGETS = setOf(
@@ -68,7 +66,6 @@ class DeepLEngine(private val config: EngineSettings.Config) : TranslationEngine
 }
 
 class GoogleTranslateEngine(private val config: EngineSettings.Config) : TranslationEngine {
-
     private val batchSize = 50
 
     override suspend fun translate(request: TranslationRequest): List<String> {
@@ -101,7 +98,6 @@ class GoogleTranslateEngine(private val config: EngineSettings.Config) : Transla
 }
 
 abstract class LlmEngine(protected val config: EngineSettings.Config) : TranslationEngine {
-
     private val batchSize = 30
     private val batchChars = 4000
 
@@ -195,7 +191,6 @@ abstract class LlmEngine(protected val config: EngineSettings.Config) : Translat
 }
 
 class OpenAiEngine(config: EngineSettings.Config) : LlmEngine(config) {
-
     override suspend fun complete(system: String, user: String, outputBudget: Int): String {
         val url = config.endpoint.trimEnd('/').let {
             if (it.endsWith("/chat/completions")) it else "$it/chat/completions"
@@ -217,7 +212,6 @@ class OpenAiEngine(config: EngineSettings.Config) : LlmEngine(config) {
         val response = try {
             Http.postJson(url, headers, body.toString())
         } catch (e: TranslationException) {
-
             if (e.message?.contains("temperature", ignoreCase = true) != true) throw e
             Http.postJson(url, headers, body.apply { remove("temperature") }.toString())
         }
@@ -230,7 +224,6 @@ class OpenAiEngine(config: EngineSettings.Config) : LlmEngine(config) {
 }
 
 class AnthropicEngine(config: EngineSettings.Config) : LlmEngine(config) {
-
     override suspend fun complete(system: String, user: String, outputBudget: Int): String {
         val url = config.endpoint.trimEnd('/').let {
             if (it.endsWith("/messages")) it else "$it/messages"
