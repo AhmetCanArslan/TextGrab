@@ -936,7 +936,7 @@ class SelectableOcrView @JvmOverloads constructor(
             }
 
             override fun onDoubleTap(e: MotionEvent): Boolean {
-                zoomTo(if (isUserZoomed) fitScale else fitScale * DOUBLE_TAP_ZOOM, e.x, e.y)
+                animateZoomTo(if (isUserZoomed) fitScale else fitScale * DOUBLE_TAP_ZOOM, e.x, e.y)
                 return true
             }
 
