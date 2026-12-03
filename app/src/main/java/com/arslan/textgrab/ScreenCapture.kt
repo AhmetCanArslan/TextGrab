@@ -50,7 +50,7 @@ object CaptureHolder {
 }
 
 object ScreenCapture {
-    private const val CONNECT_TIMEOUT_MS = 8_000L
+    private const val CONNECT_TIMEOUT_MS = 2_000L
     private const val CAPTURE_RETRY_MS = 400L
     private const val CONSENT_DISMISS_MS = 400L
 
