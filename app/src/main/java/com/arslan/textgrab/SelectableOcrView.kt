@@ -827,7 +827,11 @@ class SelectableOcrView @JvmOverloads constructor(
     }
 
     private fun drawHints(canvas: Canvas, r: OcrEngine.Result) {
-        for (box in r.lineBoxes) {
+        val colors = lineColors()
+        r.lineBoxes.forEachIndexed { i, box ->
+            val ink = colors.getOrNull(i)?.second ?: Color.WHITE
+            hintPaint.color = ColorUtils.setAlphaComponent(ink, HINT_FILL_ALPHA)
+            hintStroke.color = ColorUtils.setAlphaComponent(ink, HINT_STROKE_ALPHA)
             tmpRect.set(box)
             imageMatrix.mapRect(tmpRect)
             tmpRect.inset(-dp(2f), -dp(2f))
@@ -1108,6 +1112,8 @@ class SelectableOcrView @JvmOverloads constructor(
 
     companion object {
         private const val SELECTION_ALPHA = 0x66
+        private const val HINT_FILL_ALPHA = 40
+        private const val HINT_STROKE_ALPHA = 90
         private const val CODE_FILL_ALPHA = 0x33
         private const val REGION_DIM_ALPHA = 0x80
         private const val MIN_REGION_DP = 24f
