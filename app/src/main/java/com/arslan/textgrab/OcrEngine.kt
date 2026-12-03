@@ -17,10 +17,13 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 object OcrEngine {
@@ -98,6 +101,8 @@ object OcrEngine {
 
     private const val SETTLED_CONFIDENCE = 0.7f
 
+    private const val SCRIPT_KEEP_MS = 60_000L
+
     private val cjkOptions = listOf(
         ChineseTextRecognizerOptions.Builder().build(),
         JapaneseTextRecognizerOptions.Builder().build(),
@@ -111,6 +116,7 @@ object OcrEngine {
 
     private var reading = 0
     private var releasePending = false
+    private var scriptRelease: Job? = null
 
     fun warmUp() {
         if (latin != null) return
@@ -129,11 +135,15 @@ object OcrEngine {
         releasePending = false
         latin?.close()
         latin = null
-        PaddleOcr.release()
+        scriptRelease = scope.launch {
+            delay(SCRIPT_KEEP_MS)
+            PaddleOcr.release()
+        }
         QrScanner.release()
     }
 
     suspend fun read(bitmap: Bitmap): Reading {
+        scriptRelease?.cancel()
         val regions = detectRegions(bitmap)
         reading++
         try {
