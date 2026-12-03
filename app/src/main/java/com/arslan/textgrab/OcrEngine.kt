@@ -201,7 +201,7 @@ object OcrEngine {
 
     private suspend fun readScripts(bitmap: Bitmap, read: Reading): List<Pair<ScriptOcr, List<ScriptOcr.Line>>> = try {
         val open = read.regions.await().filterNot { box ->
-            read.lines.any { overlaps(it.box, RectF(box)) && it.confidence >= SETTLED_CONFIDENCE }
+            read.lines.any { overlaps(it.box, RectF(box)) && it.confidence >= SETTLED_CONFIDENCE && it.box.width() * 2 > box.width() }
         }
         ScriptOcr.read(App.instance, bitmap, open)
     } catch (e: CancellationException) {
