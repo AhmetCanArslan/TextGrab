@@ -23,6 +23,8 @@ class ScriptOcr private constructor(
 
         private const val SURE_LINE_CONFIDENCE = 0.8f
 
+        private const val SHORT_LINE_CONFIDENCE = 0.9f
+
         private const val MIN_WORD_CONFIDENCE = 0.3f
 
         val ARABIC = ScriptOcr("ara", margin = -0.1f, lookAlikes = "") {
@@ -132,6 +134,7 @@ class ScriptOcr private constructor(
         val purity = if (confidence < SURE_LINE_CONFIDENCE) 0.9f else 0.7f
         if (native < 2 || native < purity * text.length) return null
         if (words.none { w -> w.first.count(isScript) >= 3 }) return null
+        if (words.none { w -> w.first.count(isScript) >= 4 } && confidence < SHORT_LINE_CONFIDENCE) return null
         val box = RectF(words[0].second).apply { words.forEach { union(it.second) } }
         return Line(box, words, block, confidence)
     }
