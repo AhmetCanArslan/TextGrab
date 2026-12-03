@@ -715,7 +715,31 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         sheet.setContentView(view)
         sheet.behavior.skipCollapsed = true
         sheet.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+        slideAwayOnBack(sheet)
         sheet.show()
+    }
+
+    private fun slideAwayOnBack(sheet: BottomSheetDialog) {
+        fun panel() = sheet.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+        sheet.onBackPressedDispatcher.addCallback(sheet, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackProgressed(backEvent: androidx.activity.BackEventCompat) {
+                val p = panel() ?: return
+                p.translationY = p.height * BACK_PEEK * SelectableOcrView.EMPHASIZED_DECELERATE.getInterpolation(backEvent.progress)
+            }
+
+            override fun handleOnBackCancelled() {
+                panel()?.animate()?.translationY(0f)?.setDuration(SHEET_SLIDE_MS)
+                    ?.setInterpolator(SelectableOcrView.EMPHASIZED_DECELERATE)
+            }
+
+            override fun handleOnBackPressed() {
+                val p = panel() ?: return sheet.dismiss()
+                isEnabled = false
+                p.animate().translationY(p.height.toFloat()).setDuration(SHEET_SLIDE_MS)
+                    .setInterpolator(SelectableOcrView.EMPHASIZED_ACCELERATE)
+                    .withEndAction { sheet.dismiss() }
+            }
+        })
     }
 
     private fun imageSearchApps(): List<android.content.pm.ResolveInfo> {
