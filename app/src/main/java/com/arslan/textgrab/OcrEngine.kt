@@ -47,6 +47,14 @@ object OcrEngine {
             return sb.toString()
         }
 
+        fun textIn(region: RectF): String {
+            val inside = words.filter { region.contains(it.box.centerX(), it.box.centerY()) }
+            return inside.withIndex().joinToString("") { (i, w) ->
+                val gap = if (i == 0) "" else if (inside[i - 1].rowId != w.rowId) "\n" else " "
+                gap + w.text
+            }
+        }
+
         val fullText: String get() = if (isEmpty) "" else textOf(0, words.size - 1)
 
         val lineTexts: List<String>

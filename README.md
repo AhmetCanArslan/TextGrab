@@ -64,7 +64,10 @@ your own API key.
 - The on-device engine uses the internet only to download language packs.
 - A cloud engine receives the text of the screen you translate, and only when
   you tap translate.
-- Captures and photos are never saved. The only runtime permission is the
+- A circled region goes to the Google app only to the search app you pick
+  (Google Lens, Bing,
+  a shopping app or any other app that searches by image), and circled text to your search app only when you tap *Search text*.
+- Captures and photos are never saved unless you save a region. The only runtime permission is the
   camera, requested when you first open it.
 
 ## Languages

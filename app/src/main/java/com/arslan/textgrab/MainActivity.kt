@@ -660,6 +660,42 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         val sheet = BottomSheetDialog(this)
         val view = layoutInflater.inflate(R.layout.sheet_region, null)
         view.findViewById<ImageView>(R.id.regionPreview).setImageBitmap(shot)
+        val text = currentResult?.textIn(RectF(region)).orEmpty()
+        view.findViewById<View>(R.id.regionTextGroup).isVisible = text.isNotEmpty()
+        view.findViewById<TextView>(R.id.regionText).text = text
+        view.findViewById<View>(R.id.regionCopy).setOnClickListener {
+            copyToClipboard(text)
+            sheet.dismiss()
+        }
+        view.findViewById<View>(R.id.regionSearchText).setOnClickListener {
+            searchWeb(text)
+            sheet.dismiss()
+        }
+        val engines = view.findViewById<android.view.ViewGroup>(R.id.regionEngines)
+        val found = imageSearchApps()
+        for (app in found.ifEmpty { listOf(null) }) {
+            val button = com.google.android.material.chip.Chip(this)
+            if (app != null) {
+                val name = app.activityInfo.applicationInfo.loadLabel(packageManager)
+                button.text = name
+                button.chipIcon = app.loadIcon(packageManager)
+                button.contentDescription = getString(R.string.region_search_image, name)
+            } else {
+                button.text = getString(R.string.region_search_image_any)
+                button.setChipIconResource(R.drawable.ic_search)
+            }
+            button.chipIconSize = resources.displayMetrics.density * 24f
+            button.isChipIconVisible = true
+            button.setOnClickListener {
+                shareRegion(shot, app?.activityInfo?.let { android.content.ComponentName(it.packageName, it.name) })
+                sheet.dismiss()
+            }
+            engines.addView(button)
+        }
+        view.findViewById<View>(R.id.regionTranslate).setOnClickListener {
+            sheet.dismiss()
+            translateScreen()
+        }
         view.findViewById<View>(R.id.regionShare).setOnClickListener {
             shareRegion(shot)
             sheet.dismiss()
@@ -677,10 +713,23 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
             sheet.dismiss()
         }
         sheet.setContentView(view)
+        sheet.behavior.skipCollapsed = true
+        sheet.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
         sheet.show()
     }
 
-    private fun shareRegion(shot: Bitmap) {
+    private fun imageSearchApps(): List<android.content.pm.ResolveInfo> {
+        fun send(type: String) = Intent(Intent.ACTION_SEND).setType(type)
+        fun apps(intent: Intent) = packageManager.queryIntentActivities(intent, 0).map { it.activityInfo.packageName }.toSet()
+        val general = apps(send("video/mp4")) + apps(send("application/pdf")) +
+            apps(Intent(Intent.ACTION_ATTACH_DATA).setType("image/png")) + packageName
+        return packageManager.queryIntentActivities(send("image/png"), 0)
+            .filter { it.activityInfo.packageName !in general }
+            .distinctBy { it.activityInfo.packageName }
+            .sortedBy { it.activityInfo.applicationInfo.loadLabel(packageManager).toString().lowercase() }
+    }
+
+    private fun shareRegion(shot: Bitmap, target: android.content.ComponentName? = null) {
         lifecycleScope.launch {
             val uri = withContext(Dispatchers.IO) {
                 val dir = File(cacheDir, "shots").apply { mkdirs() }
@@ -695,7 +744,10 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
                 clipData = ClipData.newRawUri(null, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            startActivity(Intent.createChooser(send, null))
+            val direct = target?.let { Intent(send).setComponent(it) }
+            if (direct == null || runCatching { startActivity(direct) }.isFailure) {
+                startActivity(Intent.createChooser(send, null))
+            }
         }
     }
 

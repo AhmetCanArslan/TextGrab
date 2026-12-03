@@ -104,12 +104,10 @@
     <string name="projection_active">Screen capture is ready</string>
     <string name="projection_active_summary">Tap the tile to read text from the screen</string>
     <string name="projection_stop">Stop</string>
-    <string name="arabic_title">Read Arabic script</string>
-    <string name="arabic_summary">Reads Arabic text on every capture, a little more slowly</string>
-    <string name="cyrillic_title">Read Cyrillic script</string>
-    <string name="cyrillic_summary">Reads Russian, Ukrainian and other Cyrillic text on every capture, a little more slowly</string>
-    <string name="region_mode">Capture a region</string>
-    <string name="region_hint">Draw around what you want to keep</string>
+    <string name="region_search_text">Search text</string>
+    <string name="region_search_image">Search with %1$s</string>
+    <string name="region_search_with">Search with</string>
+    <string name="region_search_image_any">Search image</string>
     <string name="region_preview">Selected region</string>
     <string name="save">Save</string>
     <string name="region_saved">Saved to Pictures</string>
