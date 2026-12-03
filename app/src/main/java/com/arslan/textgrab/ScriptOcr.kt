@@ -12,8 +12,8 @@ import kotlinx.coroutines.withContext
 
 class ScriptOcr private constructor(
     private val language: String,
-    private val prefKey: String,
-    private val scriptLanguages: Set<String>,
+    val margin: Float,
+    private val lookAlikes: String,
     private val isScript: (Char) -> Boolean,
 ) {
     class Line(val box: RectF, val words: List<Pair<String, RectF>>, val blockId: Int, val confidence: Float)
@@ -25,19 +25,14 @@ class ScriptOcr private constructor(
 
         private const val MIN_WORD_CONFIDENCE = 0.3f
 
-        private const val PREFS = "recognition"
-
-        val ARABIC = ScriptOcr("ara", "arabic", setOf("ar", "fa", "ur", "ps", "ckb", "sd", "ug")) {
+        val ARABIC = ScriptOcr("ara", margin = -0.1f, lookAlikes = "") {
             it.code.let { c ->
                 c in 0x0600..0x06FF || c in 0x0750..0x077F || c in 0x08A0..0x08FF ||
                     c in 0xFB50..0xFDFF || c in 0xFE70..0xFEFF
             }
         }
 
-        val CYRILLIC = ScriptOcr(
-            "rus", "cyrillic",
-            setOf("ru", "uk", "be", "bg", "sr", "mk", "kk", "ky", "mn", "tg"),
-        ) { it.code in 0x0400..0x052F }
+        val CYRILLIC = ScriptOcr("rus", margin = 0.17f, lookAlikes = "АВЕЗКМНОРСТУХЅІЈасеорухзкмнтвѕіј") { it.code in 0x0400..0x052F }
 
         val all = listOf(ARABIC, CYRILLIC)
     }
@@ -45,19 +40,8 @@ class ScriptOcr private constructor(
     private val lock = Mutex()
     private var tess: TessBaseAPI? = null
 
-    fun isEnabled(context: Context): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getBoolean(prefKey, systemUsesScript())
-
-    fun setEnabled(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putBoolean(prefKey, enabled).apply()
-    }
-
-    private fun systemUsesScript(): Boolean {
-        val locales = android.os.LocaleList.getDefault()
-        return (0 until locales.size()).any { locales[it].language in scriptLanguages }
-    }
+    fun isDistinct(line: Line): Boolean =
+        line.words.any { w -> w.first.any { isScript(it) && it !in lookAlikes } }
 
     suspend fun read(context: Context, bitmap: Bitmap): List<Line> = withContext(Dispatchers.Default) {
         lock.withLock {

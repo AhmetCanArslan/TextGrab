@@ -22,7 +22,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.View
-import com.google.android.material.materialswitch.MaterialSwitch
 import android.widget.TextView
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
@@ -45,6 +44,7 @@ import com.arslan.textgrab.databinding.ActivityMainBinding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.min
@@ -56,6 +56,14 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
 
         private const val STATE_LAUNCHED_FOR_CAMERA = "launched_for_camera"
         private const val STATE_CAMERA_OPEN = "camera_open"
+
+        private const val SELECTION_POLL_MS = 200L
+
+        private const val TOOLBAR_SHOW_MS = 220L
+        private const val BACK_PEEK = 0.4f
+        private const val SHEET_SLIDE_MS = 220L
+        private const val TOOLBAR_HIDE_MS = 140L
+        private const val TOOLBAR_POP_SCALE = 0.85f
 
         private const val SPLASH_FADE_MS = 150L
 
@@ -176,11 +184,9 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         binding.adbCameraCommand.text = adbCameraCommand
         binding.adbCameraRow.isVisible = binding.btnCamera.isVisible
         binding.adbCameraRow.setOnClickListener { copyToClipboard(adbCameraCommand) }
-        applySegmentShapes(binding.rowArabic, binding.rowCyrillic, binding.hintRow, binding.adbRow, binding.adbCameraRow)
+        applySegmentShapes(binding.hintRow, binding.adbRow, binding.adbCameraRow)
 
         binding.rowTargetLanguage.setOnClickListener { chooseTargetLanguage() }
-        bindScriptRow(binding.rowArabic, binding.switchArabic, ScriptOcr.ARABIC)
-        bindScriptRow(binding.rowCyrillic, binding.switchCyrillic, ScriptOcr.CYRILLIC)
         binding.rowLanguagePacks.setOnClickListener {
             LanguagePacksSheet(this) { refreshTranslationRows() }.show()
         }
@@ -267,15 +273,6 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         binding.setupHeader.isVisible = needsSetup
         binding.setupCard.isVisible = needsSetup
         applySegmentShapes(binding.btnAccessibility, binding.btnSetAssistant)
-    }
-
-    private fun bindScriptRow(row: View, switch: MaterialSwitch, script: ScriptOcr) {
-        switch.isChecked = script.isEnabled(this)
-        row.setOnClickListener {
-            val on = !switch.isChecked
-            switch.isChecked = on
-            script.setEnabled(this, on)
-        }
     }
 
     private fun applySegmentShapes(vararg rows: MaterialCardView) {
@@ -502,7 +499,12 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
             val result = reading.result
             currentResult = result
             binding.ocrView.setContent(bitmap, result, reading.codes)
-            if (result.isEmpty && reading.codes.isEmpty()) {
+            val refined = OcrEngine.refine(bitmap, reading)
+            if (refined != null) {
+                while (binding.ocrView.hasSelection()) delay(SELECTION_POLL_MS)
+                currentResult = refined
+                binding.ocrView.setContent(bitmap, refined, reading.codes)
+            } else if (result.isEmpty && reading.codes.isEmpty()) {
                 Snackbar.make(binding.root, R.string.no_text_found, Snackbar.LENGTH_LONG).show()
             }
         } finally {
@@ -759,14 +761,16 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
     }
 
     private fun translateScreen() {
-        val result = currentResult ?: return
-        if (result.isEmpty) {
-            Snackbar.make(binding.root, R.string.no_text_found, Snackbar.LENGTH_SHORT).show()
-            return
-        }
         val target = Translator.defaultTarget(this)
         translateJob?.cancel()
+        if (ocrJob?.isActive == true) binding.ocrView.clearSelection()
         translateJob = lifecycleScope.launch {
+            ocrJob?.join()
+            val result = currentResult ?: return@launch
+            if (result.isEmpty) {
+                Snackbar.make(binding.root, R.string.no_text_found, Snackbar.LENGTH_SHORT).show()
+                return@launch
+            }
             binding.ocrProgress.show()
             var downloadNote: Snackbar? = null
             try {

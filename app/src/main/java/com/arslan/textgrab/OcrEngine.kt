@@ -16,6 +16,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
 
@@ -57,9 +58,9 @@ object OcrEngine {
             }
     }
 
-    class Reading(val result: Result, val codes: List<QrScanner.Code>)
+    class Reading(val result: Result, val codes: List<QrScanner.Code>, val lines: List<Line>)
 
-    private class Line(
+    class Line(
         val box: RectF,
         val words: List<Pair<String, RectF>>,
         val blockId: Int,
@@ -70,7 +71,6 @@ object OcrEngine {
         val lines: List<Line>,
         val score: Float,
         val meanConfidence: Float,
-        val doubtful: Boolean,
     )
 
     private const val MIN_CONFIDENCE = 0.45f
@@ -82,10 +82,6 @@ object OcrEngine {
     private const val SHORT_CONFIDENCE = 0.8f
 
     private const val SURE_CONFIDENCE = 0.9f
-
-    private const val SCRIPT_MARGIN = 0.1f
-
-    private const val DOUBTFUL_LETTERS = 3
 
     private val cjkOptions = listOf(
         ChineseTextRecognizerOptions.Builder().build(),
@@ -136,8 +132,9 @@ object OcrEngine {
                         emptyList()
                     }
                 }
-                val result = recognize(bitmap) { codes.await().map { it.box } }
-                Reading(result, codes.await())
+                val lines = recognize(bitmap)
+                val found = codes.await()
+                Reading(buildResult(outside(lines, found)), found, lines)
             }
         } finally {
             reading--
@@ -145,31 +142,35 @@ object OcrEngine {
         }
     }
 
-    private suspend fun recognize(bitmap: Bitmap, exclude: suspend () -> List<RectF>): Result {
-        val image = InputImage.fromBitmap(bitmap, 0)
-        return coroutineScope {
-            val scripts = ScriptOcr.all.associateWith { script ->
-                if (script.isEnabled(App.instance)) async { readScript(script, bitmap) } else null
-            }.toMutableMap()
-            var best = score(latin().run(image))
-            if (best.lines.isEmpty() || best.doubtful || best.meanConfidence < LATIN_TRUSTED_CONFIDENCE) {
-                for ((script, job) in scripts) {
-                    if (job == null) scripts[script] = async { readScript(script, bitmap) }
-                }
+    suspend fun refine(bitmap: Bitmap, read: Reading): Result? {
+        reading++
+        try {
+            val scripts = coroutineScope {
+                ScriptOcr.all.map { async { it to readScript(it, bitmap) } }.awaitAll()
             }
-            if (best.lines.isEmpty() || best.meanConfidence < LATIN_TRUSTED_CONFIDENCE) {
-                for (options in cjkOptions) {
-                    val candidate = TextRecognition.getClient(options).use { score(it.run(image)) }
-                    if (candidate.score > best.score) best = candidate
-                }
-            }
-            var lines = best.lines
-            for (job in scripts.values) lines = merge(lines, job?.await().orEmpty())
-            val excluded = exclude()
-            buildResult(lines.filterNot { line ->
-                excluded.any { it.contains(line.box.centerX(), line.box.centerY()) }
-            })
+            val lines = scripts.fold(read.lines) { lines, (reader, script) -> merge(lines, reader, script) }
+            return if (lines === read.lines) null else buildResult(outside(lines, read.codes))
+        } finally {
+            reading--
+            if (reading == 0 && releasePending) release()
         }
+    }
+
+    private fun outside(lines: List<Line>, codes: List<QrScanner.Code>): List<Line> =
+        lines.filterNot { line ->
+            codes.any { it.box.contains(line.box.centerX(), line.box.centerY()) }
+        }
+
+    private suspend fun recognize(bitmap: Bitmap): List<Line> {
+        val image = InputImage.fromBitmap(bitmap, 0)
+        var best = score(latin().run(image))
+        if (best.lines.isEmpty() || best.meanConfidence < LATIN_TRUSTED_CONFIDENCE) {
+            for (options in cjkOptions) {
+                val candidate = TextRecognition.getClient(options).use { score(it.run(image)) }
+                if (candidate.score > best.score) best = candidate
+            }
+        }
+        return best.lines
     }
 
     private suspend fun readScript(script: ScriptOcr, bitmap: Bitmap): List<ScriptOcr.Line> = try {
@@ -181,11 +182,12 @@ object OcrEngine {
         emptyList()
     }
 
-    private fun merge(lines: List<Line>, script: List<ScriptOcr.Line>): List<Line> {
+    private fun merge(lines: List<Line>, reader: ScriptOcr, script: List<ScriptOcr.Line>): List<Line> {
         if (script.isEmpty()) return lines
-        val kept = script.filter { a ->
-            lines.none { overlaps(it.box, a.box) && it.confidence >= a.confidence + SCRIPT_MARGIN }
+        val surer = script.filter { a ->
+            lines.none { overlaps(it.box, a.box) && it.confidence + reader.margin >= a.confidence }
         }
+        val kept = if (surer.any(reader::isDistinct)) surer else emptyList()
         if (kept.isEmpty()) return lines
         val blockBase = (lines.maxOfOrNull { it.blockId } ?: -1) + 1
         return lines.filterNot { l -> kept.any { overlaps(l.box, it.box) } } +
@@ -212,7 +214,6 @@ object OcrEngine {
         var score = 0f
         var confSum = 0f
         var confCount = 0
-        var doubtful = false
         for ((blockId, block) in text.textBlocks.withIndex()) {
             for (line in block.lines) {
                 val words = ArrayList<Pair<String, RectF>>()
@@ -226,9 +227,6 @@ object OcrEngine {
                         confSum += conf
                         confCount++
                     }
-                    if ((conf ?: UNKNOWN_CONFIDENCE) < LATIN_TRUSTED_CONFIDENCE &&
-                        t.count { it.isLetter() } >= DOUBTFUL_LETTERS
-                    ) doubtful = true
                     if (isNoise(t, conf)) continue
                     words.add(t to RectF(box))
                     lineConf += conf ?: UNKNOWN_CONFIDENCE
@@ -242,7 +240,7 @@ object OcrEngine {
             }
         }
         val mean = if (confCount > 0) confSum / confCount else 1f
-        return Scored(lines, score, mean, doubtful)
+        return Scored(lines, score, mean)
     }
 
     private fun isNoise(t: String, conf: Float?): Boolean {
