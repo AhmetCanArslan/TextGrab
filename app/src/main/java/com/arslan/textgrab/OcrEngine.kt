@@ -225,6 +225,7 @@ object OcrEngine {
         for ((blockId, block) in text.textBlocks.withIndex()) {
             for (line in block.lines) {
                 val words = ArrayList<Pair<String, RectF>>()
+                val inText = line.elements.any { e -> e.text.count { it.isLetterOrDigit() } >= 3 }
                 var lineConf = 0f
                 for (e in line.elements) {
                     val box = e.boundingBox ?: continue
@@ -235,7 +236,7 @@ object OcrEngine {
                         confSum += conf
                         confCount++
                     }
-                    if (isNoise(t, conf)) continue
+                    if (isNoise(t, conf, inText)) continue
                     words.add(t to RectF(box))
                     lineConf += conf ?: UNKNOWN_CONFIDENCE
                     score += t.count { it.isLetterOrDigit() } * (conf ?: UNKNOWN_CONFIDENCE)
@@ -251,14 +252,14 @@ object OcrEngine {
         return Scored(lines, score, mean)
     }
 
-    private fun isNoise(t: String, conf: Float?): Boolean {
+    private fun isNoise(t: String, conf: Float?, inText: Boolean): Boolean {
         if (t.isEmpty()) return true
         val c = conf ?: UNKNOWN_CONFIDENCE
         if (c < MIN_CONFIDENCE) return true
         val letters = t.count { it.isLetterOrDigit() }
 
         if (letters * 2 < t.length && c < SURE_CONFIDENCE) return true
-        if (t.length <= 2 && c < SHORT_CONFIDENCE) return true
+        if (t.length <= 2 && c < SHORT_CONFIDENCE && !(inText && letters == t.length)) return true
         return false
     }
 
