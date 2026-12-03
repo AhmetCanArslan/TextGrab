@@ -14,6 +14,7 @@ android {
         targetSdk = 36
         versionCode = 6
         versionName = "3.2"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     val keystoreProps = Properties().apply {
@@ -99,4 +100,7 @@ dependencies {
 
     implementation("com.google.mlkit:language-id:17.0.6")
     implementation("com.google.mlkit:translate:17.0.3")
+
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
 }
