@@ -372,7 +372,7 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
 
     private fun openImage(uri: Uri, fromCamera: Boolean = false) {
         viewingCameraPhoto = fromCamera
-        binding.ocrView.capturePreview = false
+        setCapturePreview(false)
 
         showViewer(loading = true)
         startOcr {
@@ -399,13 +399,21 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
 
     private fun openCapture(capture: CaptureHolder.Capture) {
         viewingCameraPhoto = false
-        binding.ocrView.capturePreview = true
+        setCapturePreview(true)
         clearOpenTransition()
 
         showImage(capture.bitmap)
         binding.ocrView.playCaptureEntry()
         playToolbarEntry()
         startOcr { recognize(capture.bitmap, capture.reading) }
+    }
+
+    private fun setCapturePreview(on: Boolean) {
+        binding.ocrView.capturePreview = on
+        val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+            .isAppearanceLightStatusBars = !on && !night
     }
 
     private fun clearOpenTransition() {
@@ -509,6 +517,7 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
 
     private fun showHome() {
         clearViewerContent()
+        setCapturePreview(false)
         binding.homeGroup.isVisible = true
         binding.viewerGroup.isVisible = false
         binding.progressGroup.isVisible = false
