@@ -574,13 +574,46 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
     }
 
     override fun onSelectionChanged(text: String?, anchor: RectF?) {
+        val toolbar = binding.selectionToolbar
         if (text == null || anchor == null) {
-            binding.selectionToolbar.isVisible = false
+            if (!toolbar.isVisible || toolbarHiding) return
+            toolbarHiding = true
+            toolbar.animate().cancel()
+            toolbar.animate()
+                .alpha(0f).scaleX(TOOLBAR_POP_SCALE).scaleY(TOOLBAR_POP_SCALE)
+                .setStartDelay(0)
+                .setDuration(TOOLBAR_HIDE_MS)
+                .setInterpolator(SelectableOcrView.EMPHASIZED_ACCELERATE)
+                .withEndAction {
+                    toolbar.isVisible = false
+                    toolbarHiding = false
+                }
             return
         }
-        binding.selectionToolbar.isVisible = true
-        binding.selectionToolbar.post { positionToolbar(anchor) }
+        val appearing = !toolbar.isVisible || toolbarHiding
+        toolbarHiding = false
+        if (!appearing) {
+            positionToolbar(anchor)
+            return
+        }
+        toolbar.animate().cancel()
+        toolbar.alpha = 0f
+        toolbar.isVisible = true
+        toolbar.post {
+            positionToolbar(anchor)
+            toolbar.pivotX = toolbar.width / 2f
+            toolbar.pivotY = toolbar.height.toFloat()
+            toolbar.scaleX = TOOLBAR_POP_SCALE
+            toolbar.scaleY = TOOLBAR_POP_SCALE
+            toolbar.animate()
+                .alpha(1f).scaleX(1f).scaleY(1f)
+                .setStartDelay(0)
+                .setDuration(TOOLBAR_SHOW_MS)
+                .setInterpolator(SelectableOcrView.EMPHASIZED_DECELERATE)
+        }
     }
+
+    private var toolbarHiding = false
 
     override fun onCodeTapped(code: QrScanner.Code) {
         val text = code.text
