@@ -457,6 +457,15 @@
                     android:checkable="true"
                     android:contentDescription="@string/translate"
                     app:icon="@drawable/ic_translate" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnColorPick"
+                    style="@style/ToolbarIconButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checkable="true"
+                    android:contentDescription="@string/color_pick"
+                    app:icon="@drawable/ic_colorize" />
             </LinearLayout>
         </com.google.android.material.floatingtoolbar.FloatingToolbarLayout>
 

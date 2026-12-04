@@ -78,4 +78,6 @@
     <string name="section_support">Unterstützen</string>
     <string name="donate">Spendier mir einen Kaffee</string>
     <string name="donate_summary">Hilf, TextGrab kostenlos und werbefrei zu halten</string>
+    <string name="color_tap_to_copy">Zum Kopieren tippen</string>
+    <string name="color_pick">Farbe wählen</string>
 </resources>

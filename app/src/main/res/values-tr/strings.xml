@@ -112,4 +112,6 @@
     <string name="section_support">Destek</string>
     <string name="donate">Bana bir kahve ısmarla</string>
     <string name="donate_summary">TextGrab\'ın ücretsiz ve reklamsız kalmasına destek ol</string>
+    <string name="color_tap_to_copy">Kopyalamak için dokun</string>
+    <string name="color_pick">Renk seç</string>
 </resources>

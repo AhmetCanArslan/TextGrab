@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.RectF
 import android.net.Uri
 import android.os.Build
@@ -48,6 +49,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
     companion object {
@@ -163,6 +165,7 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
             packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY)
         binding.btnCamera.setOnClickListener { launchCamera() }
         binding.btnSourceCamera.isVisible = binding.btnCamera.isVisible
+        binding.btnColorPick.addOnCheckedChangeListener { _, checked -> binding.ocrView.colorPicking = checked }
         binding.btnSourcePick.setOnClickListener { binding.btnPick.performClick() }
         binding.btnSourceCamera.setOnClickListener {
             cameraOpen = true
@@ -706,6 +709,35 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
                 saveRegion(shot)
             }
             sheet.dismiss()
+        }
+        sheet.setContentView(view)
+        sheet.behavior.skipCollapsed = true
+        sheet.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+        slideAwayOnBack(sheet)
+        sheet.show()
+    }
+
+    override fun onColorPicked(color: Int) {
+        binding.btnColorPick.isChecked = false
+        val sheet = BottomSheetDialog(this)
+        val view = layoutInflater.inflate(R.layout.sheet_color, null)
+        view.findViewById<ImageView>(R.id.colorSwatch).setImageDrawable(android.graphics.drawable.ColorDrawable(color))
+        val hsl = FloatArray(3).also { androidx.core.graphics.ColorUtils.colorToHSL(color, it) }
+        val values = listOf(
+            "#" + (color and 0xFFFFFF).toString(16).padStart(6, '0').uppercase(),
+            "rgb(${Color.red(color)}, ${Color.green(color)}, ${Color.blue(color)})",
+            "hsl(${hsl[0].roundToInt()}, ${(hsl[1] * 100).roundToInt()}%, ${(hsl[2] * 100).roundToInt()}%)",
+        )
+        val group = view.findViewById<android.view.ViewGroup>(R.id.colorValues)
+        for (value in values) {
+            val chip = com.google.android.material.chip.Chip(this)
+            chip.text = value
+            chip.setChipIconResource(R.drawable.ic_copy)
+            chip.setOnClickListener {
+                copyToClipboard(value)
+                sheet.dismiss()
+            }
+            group.addView(chip)
         }
         sheet.setContentView(view)
         sheet.behavior.skipCollapsed = true
