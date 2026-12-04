@@ -160,6 +160,12 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         binding.btnCamera.isVisible =
             packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY)
         binding.btnCamera.setOnClickListener { launchCamera() }
+        binding.btnSourceCamera.isVisible = binding.btnCamera.isVisible
+        binding.btnSourcePick.setOnClickListener { binding.btnPick.performClick() }
+        binding.btnSourceCamera.setOnClickListener {
+            cameraOpen = true
+            takePhoto.launch(Intent(this, CameraActivity::class.java))
+        }
         OcrEngine.warmUp()
 
         binding.btnAccessibility.setOnClickListener {
