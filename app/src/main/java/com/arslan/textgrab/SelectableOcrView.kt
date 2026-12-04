@@ -702,7 +702,6 @@ class SelectableOcrView @JvmOverloads constructor(
             }
             start()
         }
-        heldBounds.setEmpty()
     }
 
     private fun animateMatrixTo(target: Matrix) {

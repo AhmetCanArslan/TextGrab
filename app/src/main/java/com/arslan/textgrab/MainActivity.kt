@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import android.content.Intent
 import android.graphics.Bitmap
@@ -57,6 +58,9 @@ import kotlin.math.roundToInt
 
 open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
     companion object {
+        private var searchApps: List<Triple<android.content.pm.ResolveInfo, CharSequence, android.graphics.drawable.Drawable>>? = null
+        private var searchAppsSeq = 0
+        private val searchAppsLock = kotlinx.coroutines.sync.Mutex()
         const val EXTRA_CAPTURED_SCREEN = "com.arslan.textgrab.CAPTURED_SCREEN"
         const val ACTION_CAMERA_PHOTO = "com.arslan.textgrab.action.CAMERA_PHOTO"
 
@@ -130,6 +134,7 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         val capturing = intent?.getBooleanExtra(EXTRA_CAPTURED_SCREEN, false) == true
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
+        lifecycleScope.launch { imageSearchApps() }
 
         splash.setKeepOnScreenCondition { !contentReady }
 
@@ -633,6 +638,11 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
     }
 
     override fun onRegionSelected(region: Rect) {
+        lifecycleScope.launch { showRegionSheet(region) }
+    }
+
+    private suspend fun showRegionSheet(region: Rect) {
+        val found = imageSearchApps()
         val source = currentBitmap ?: return
         val shot = Bitmap.createBitmap(source, region.left, region.top, region.width(), region.height())
         val sheet = BottomSheetDialog(this)
@@ -655,22 +665,21 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
             sheet.dismiss()
         }
         val engines = view.findViewById<android.view.ViewGroup>(R.id.regionEngines)
-        val found = imageSearchApps()
         for (app in found.ifEmpty { listOf(null) }) {
             val button = layoutInflater.inflate(R.layout.item_share_target, engines, false)
             val icon = button.findViewById<ImageView>(R.id.targetIcon)
             val label = button.findViewById<TextView>(R.id.targetLabel)
             if (app != null) {
-                val name = app.activityInfo.applicationInfo.loadLabel(packageManager)
+                val name = app.second
                 label.text = name
-                icon.setImageDrawable(app.loadIcon(packageManager))
+                icon.setImageDrawable(app.third)
                 button.contentDescription = getString(R.string.region_search_image, name)
             } else {
                 label.text = getString(R.string.region_search_image_any)
                 icon.setImageResource(R.drawable.ic_search)
             }
             button.setOnClickListener {
-                shareRegion(shot, app?.activityInfo?.let { android.content.ComponentName(it.packageName, it.name) })
+                shareRegion(shot, app?.first?.activityInfo?.let { android.content.ComponentName(it.packageName, it.name) })
                 sheet.dismiss()
             }
             engines.addView(button)
@@ -776,15 +785,24 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         })
     }
 
-    private fun imageSearchApps(): List<android.content.pm.ResolveInfo> {
-        fun send(type: String) = Intent(Intent.ACTION_SEND).setType(type)
-        fun apps(intent: Intent) = packageManager.queryIntentActivities(intent, 0).map { it.activityInfo.packageName }.toSet()
-        val general = apps(send("video/mp4")) + apps(send("application/pdf")) +
-            apps(Intent(Intent.ACTION_ATTACH_DATA).setType("image/png")) + packageName
-        return packageManager.queryIntentActivities(send("image/png"), 0)
-            .filter { it.activityInfo.packageName !in general }
-            .distinctBy { it.activityInfo.packageName }
-            .sortedBy { it.activityInfo.applicationInfo.loadLabel(packageManager).toString().lowercase() }
+    private suspend fun imageSearchApps() = withContext(Dispatchers.IO) {
+        searchAppsLock.withLock {
+            val changed = packageManager.getChangedPackages(searchAppsSeq)
+            searchApps?.takeIf { changed == null }?.let { return@withLock it }
+            fun send(type: String) = Intent(Intent.ACTION_SEND).setType(type)
+            fun apps(intent: Intent) = packageManager.queryIntentActivities(intent, 0).map { it.activityInfo.packageName }
+            val general = (apps(send("video/mp4")) + apps(send("application/pdf")) +
+                apps(Intent(Intent.ACTION_ATTACH_DATA).setType("image/png")) + packageName).toHashSet()
+            packageManager.queryIntentActivities(send("image/png"), 0)
+                .filter { it.activityInfo.packageName !in general }
+                .distinctBy { it.activityInfo.packageName }
+                .map { Triple(it, it.activityInfo.applicationInfo.loadLabel(packageManager), it.loadIcon(packageManager)) }
+                .sortedBy { it.second.toString().lowercase() }
+                .also {
+                    searchApps = it
+                    changed?.let { c -> searchAppsSeq = c.sequenceNumber }
+                }
+        }
     }
 
     private fun slideTopBar(visible: Boolean) {
