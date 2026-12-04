@@ -32,6 +32,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
@@ -47,8 +48,6 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
@@ -57,15 +56,13 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         const val ACTION_CAMERA_PHOTO = "com.arslan.textgrab.action.CAMERA_PHOTO"
 
         private const val STATE_LAUNCHED_FOR_CAMERA = "launched_for_camera"
+        private const val TOP_BAR_MORPH_MS = 350L
         private const val STATE_CAMERA_OPEN = "camera_open"
 
         private const val SELECTION_POLL_MS = 200L
 
-        private const val TOOLBAR_SHOW_MS = 220L
         private const val BACK_PEEK = 0.4f
         private const val SHEET_SLIDE_MS = 220L
-        private const val TOOLBAR_HIDE_MS = 140L
-        private const val TOOLBAR_POP_SCALE = 0.85f
 
         private const val SPLASH_FADE_MS = 150L
 
@@ -476,8 +473,9 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
 
     private fun showImage(bitmap: Bitmap) {
         resetTranslation()
-        binding.selectionToolbar.isVisible = false
-        for (v in arrayOf(binding.topBar, binding.ocrProgress, binding.selectionToolbar)) {
+        binding.mainActions.isVisible = true
+        binding.selectionActions.isVisible = false
+        for (v in arrayOf(binding.topBar, binding.ocrProgress)) {
             v.animate().cancel()
             v.alpha = 1f
         }
@@ -532,7 +530,8 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         binding.viewerGroup.isVisible = true
         binding.progressGroup.isVisible = loading
         if (loading) {
-            binding.selectionToolbar.isVisible = false
+            binding.mainActions.isVisible = true
+            binding.selectionActions.isVisible = false
 
             clearViewerContent()
         }
@@ -542,7 +541,8 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         ocrJob?.cancel()
         ocrJob = null
         resetTranslation()
-        binding.selectionToolbar.isVisible = false
+        binding.mainActions.isVisible = true
+        binding.selectionActions.isVisible = false
         binding.ocrProgress.hide()
         binding.ocrView.clear()
         currentBitmap = null
@@ -553,7 +553,7 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         val closes = launchedWithImage || viewingPickedImage
         if (closes && binding.ocrView.canPlayCaptureExit) {
             val fadeOut = (SelectableOcrView.CAPTURE_TRANSITION_MS * TOOLBAR_DURATION).toLong()
-            for (v in arrayOf(binding.topBar, binding.ocrProgress, binding.selectionToolbar)) {
+            for (v in arrayOf(binding.topBar, binding.ocrProgress)) {
                 v.animate()
                     .alpha(0f)
                     .setStartDelay(0)
@@ -571,47 +571,14 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         if (closes) closeScreen() else showHome()
     }
 
-    override fun onSelectionChanged(text: String?, anchor: RectF?) {
-        val toolbar = binding.selectionToolbar
-        if (text == null || anchor == null) {
-            if (!toolbar.isVisible || toolbarHiding) return
-            toolbarHiding = true
-            toolbar.animate().cancel()
-            toolbar.animate()
-                .alpha(0f).scaleX(TOOLBAR_POP_SCALE).scaleY(TOOLBAR_POP_SCALE)
-                .setStartDelay(0)
-                .setDuration(TOOLBAR_HIDE_MS)
-                .setInterpolator(SelectableOcrView.EMPHASIZED_ACCELERATE)
-                .withEndAction {
-                    toolbar.isVisible = false
-                    toolbarHiding = false
-                }
-            return
-        }
-        val appearing = !toolbar.isVisible || toolbarHiding
-        toolbarHiding = false
-        if (!appearing) {
-            positionToolbar(anchor)
-            return
-        }
-        toolbar.animate().cancel()
-        toolbar.alpha = 0f
-        toolbar.isVisible = true
-        toolbar.post {
-            positionToolbar(anchor)
-            toolbar.pivotX = toolbar.width / 2f
-            toolbar.pivotY = toolbar.height.toFloat()
-            toolbar.scaleX = TOOLBAR_POP_SCALE
-            toolbar.scaleY = TOOLBAR_POP_SCALE
-            toolbar.animate()
-                .alpha(1f).scaleX(1f).scaleY(1f)
-                .setStartDelay(0)
-                .setDuration(TOOLBAR_SHOW_MS)
-                .setInterpolator(SelectableOcrView.EMPHASIZED_DECELERATE)
+    override fun onSelectionChanged(text: String?) {
+        val selecting = text != null
+        if (binding.selectionActions.isVisible == selecting) return
+        morphTopBar {
+            binding.mainActions.isGone = selecting
+            binding.selectionActions.isVisible = selecting
         }
     }
-
-    private var toolbarHiding = false
 
     override fun onCodeTapped(code: QrScanner.Code) {
         val text = code.text
@@ -634,22 +601,6 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         }
         sheet.setContentView(view)
         sheet.show()
-    }
-
-    private fun positionToolbar(anchor: RectF) {
-        val toolbar = binding.selectionToolbar
-        val container = binding.viewerGroup
-        val margin = resources.displayMetrics.density * 12f
-
-        var x = anchor.centerX() - toolbar.width / 2f
-        x = max(margin, min(x, container.width - toolbar.width - margin))
-
-        var y = anchor.top - toolbar.height - margin * 1.5f
-        if (y < container.height * 0.12f) y = anchor.bottom + margin * 1.5f
-        y = max(margin, min(y, container.height - toolbar.height - margin))
-
-        toolbar.translationX = x
-        toolbar.translationY = y
     }
 
     override fun onRegionSelected(region: Rect) {
@@ -715,6 +666,18 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         sheet.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
         slideAwayOnBack(sheet)
         sheet.show()
+    }
+
+    private fun morphTopBar(change: () -> Unit) {
+        android.transition.TransitionManager.beginDelayedTransition(
+            binding.topBar.parent as android.view.ViewGroup,
+            android.transition.TransitionSet()
+                .addTransition(android.transition.ChangeBounds())
+                .addTransition(android.transition.Fade())
+                .setDuration(TOP_BAR_MORPH_MS)
+                .setInterpolator(SelectableOcrView.EMPHASIZED_DECELERATE),
+        )
+        change()
     }
 
     override fun onColorPicked(color: Int) {

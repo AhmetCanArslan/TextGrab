@@ -35,7 +35,7 @@ class SelectableOcrView @JvmOverloads constructor(
     attrs: AttributeSet? = null,
 ) : View(context, attrs) {
     interface Listener {
-        fun onSelectionChanged(text: String?, anchor: RectF?)
+        fun onSelectionChanged(text: String?)
 
         fun onCodeTapped(code: QrScanner.Code)
 
@@ -1210,15 +1210,7 @@ class SelectableOcrView @JvmOverloads constructor(
     }
 
     private fun notifySelection() {
-        val r = result
-        if (r == null || selStart == -1) {
-            listener?.onSelectionChanged(null, null)
-            return
-        }
-        val anchor = RectF(r.words[selStart].box)
-        for (i in selStart..selEnd) anchor.union(r.words[i].box)
-        imageMatrix.mapRect(anchor)
-        listener?.onSelectionChanged(selectedText, anchor)
+        listener?.onSelectionChanged(selectedText)
     }
 
     companion object {

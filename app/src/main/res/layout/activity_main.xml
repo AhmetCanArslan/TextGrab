@@ -411,61 +411,104 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnBack"
-                    style="@style/ToolbarIconButton"
+                <LinearLayout
+                    android:id="@+id/mainActions"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:contentDescription="@string/back"
-                    app:icon="@drawable/ic_back" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnSourcePick"
-                    style="@style/ToolbarIconButton"
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnBack"
+                        style="@style/ToolbarIconButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/back"
+                        app:icon="@drawable/ic_back" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnSourcePick"
+                        style="@style/ToolbarIconButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/pick_image"
+                        app:icon="@drawable/ic_image" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnSourceCamera"
+                        style="@style/ToolbarIconButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/camera"
+                        app:icon="@drawable/ic_camera" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnTextMode"
+                        style="@style/ToolbarIconButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/view_as_text"
+                        app:icon="@drawable/ic_text" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnTranslateAll"
+                        style="@style/ToolbarIconButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checkable="true"
+                        android:contentDescription="@string/translate"
+                        app:icon="@drawable/ic_translate" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnColorPick"
+                        style="@style/ToolbarIconButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checkable="true"
+                        android:contentDescription="@string/color_pick"
+                        app:icon="@drawable/ic_colorize" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/selectionActions"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:contentDescription="@string/pick_image"
-                    app:icon="@drawable/ic_image" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnSourceCamera"
-                    style="@style/ToolbarIconButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:contentDescription="@string/camera"
-                    app:icon="@drawable/ic_camera" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/toolbarCopy"
+                        style="@style/ToolbarIconButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/copy"
+                        app:icon="@drawable/ic_copy" />
 
-                <com.google.android.material.divider.MaterialDivider
-                    android:id="@+id/sourceDivider"
-                    android:layout_width="1dp"
-                    android:layout_height="24dp"
-                    android:layout_marginHorizontal="4dp" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/toolbarSelectAll"
+                        style="@style/ToolbarIconButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/select_all_short"
+                        app:icon="@drawable/ic_select_all" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnTextMode"
-                    style="@style/ToolbarIconButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:contentDescription="@string/view_as_text"
-                    app:icon="@drawable/ic_text" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/toolbarShare"
+                        style="@style/ToolbarIconButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/share"
+                        app:icon="@drawable/ic_share" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnTranslateAll"
-                    style="@style/ToolbarIconButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:checkable="true"
-                    android:contentDescription="@string/translate"
-                    app:icon="@drawable/ic_translate" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnColorPick"
-                    style="@style/ToolbarIconButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:checkable="true"
-                    android:contentDescription="@string/color_pick"
-                    app:icon="@drawable/ic_colorize" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/toolbarSearch"
+                        style="@style/ToolbarIconButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/search_web"
+                        app:icon="@drawable/ic_search" />
+                </LinearLayout>
             </LinearLayout>
         </com.google.android.material.floatingtoolbar.FloatingToolbarLayout>
 
@@ -480,52 +523,6 @@
             app:wavelength="24dp"
             tools:visibility="visible" />
 
-        <com.google.android.material.floatingtoolbar.FloatingToolbarLayout
-            android:id="@+id/selectionToolbar"
-            style="@style/Widget.Material3.FloatingToolbar"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="top|start"
-            android:visibility="gone"
-            tools:visibility="visible">
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/toolbarCopy"
-                    style="?attr/borderlessButtonStyle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/copy" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/toolbarSelectAll"
-                    style="?attr/borderlessButtonStyle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/select_all_short" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/toolbarShare"
-                    style="@style/ToolbarIconButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:contentDescription="@string/share"
-                    app:icon="@drawable/ic_share" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/toolbarSearch"
-                    style="@style/ToolbarIconButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:contentDescription="@string/search_web"
-                    app:icon="@drawable/ic_search" />
-            </LinearLayout>
-        </com.google.android.material.floatingtoolbar.FloatingToolbarLayout>
     </FrameLayout>
 
     <FrameLayout
