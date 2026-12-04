@@ -63,7 +63,7 @@
     <string name="engine_title">Translation engine</string>
     <string name="engine_hint">Choose what does the translating. The built-in engine runs on this device; the others send the recognized text to a service you configure with your own API key.</string>
     <string name="engine_on_device">On-device (ML Kit)</string>
-    <string name="engine_on_device_summary">Free, private, works offline. Translates sentence by sentence.</string>
+    <string name="engine_on_device_summary">Free, private, works offline. Translates sentence by sentence. May not translate as well as the cloud engines.</string>
     <string name="engine_deepl">DeepL</string>
     <string name="engine_deepl_summary">Natural wording, strong on European languages. Needs a DeepL API key.</string>
     <string name="engine_google">Google Cloud Translation</string>

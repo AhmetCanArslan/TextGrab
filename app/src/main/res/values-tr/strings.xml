@@ -62,7 +62,7 @@
     <string name="engine_title">Çeviri motoru</string>
     <string name="engine_hint">Çeviriyi neyin yapacağını seçin. Yerleşik motor bu cihazda çalışır; diğerleri tanınan metni, kendi API anahtarınızla yapılandırdığınız bir servise gönderir.</string>
     <string name="engine_on_device">Cihaz içi (ML Kit)</string>
-    <string name="engine_on_device_summary">Ücretsiz, gizli, çevrimdışı çalışır. Cümle cümle çevirir.</string>
+    <string name="engine_on_device_summary">Ücretsiz, gizli, çevrimdışı çalışır. Cümle cümle çevirir. Bulut motorları kadar iyi sonuç vermeyebilir.</string>
     <string name="engine_deepl">DeepL</string>
     <string name="engine_deepl_summary">Doğal ifadeler, Avrupa dillerinde güçlü. DeepL API anahtarı gerekir.</string>
     <string name="engine_google">Google Cloud Translation</string>
