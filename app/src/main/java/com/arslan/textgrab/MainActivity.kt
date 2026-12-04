@@ -550,12 +550,8 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
     }
 
     private fun onBackFromViewer() {
-        if (viewingPickedImage) {
-            launchCamera()
-            return
-        }
-
-        if (launchedWithImage && binding.ocrView.canPlayCaptureExit) {
+        val closes = launchedWithImage || viewingPickedImage
+        if (closes && binding.ocrView.canPlayCaptureExit) {
             val fadeOut = (SelectableOcrView.CAPTURE_TRANSITION_MS * TOOLBAR_DURATION).toLong()
             for (v in arrayOf(binding.topBar, binding.ocrProgress, binding.selectionToolbar)) {
                 v.animate()
@@ -572,7 +568,7 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         }
 
         clearViewerContent()
-        if (launchedWithImage) closeScreen() else showHome()
+        if (closes) closeScreen() else showHome()
     }
 
     override fun onSelectionChanged(text: String?, anchor: RectF?) {
