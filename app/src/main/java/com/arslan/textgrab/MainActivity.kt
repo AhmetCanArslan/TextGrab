@@ -112,6 +112,8 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
             when {
                 result.resultCode == RESULT_OK -> openImage(Uri.fromFile(cameraFile), fromCamera = true)
                 launchedForCamera -> finish()
+                binding.viewerGroup.isVisible -> Unit
+                this is CaptureViewerActivity -> finish()
                 else -> showHome()
             }
         }
