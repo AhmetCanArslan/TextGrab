@@ -220,7 +220,7 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
             LanguagePacksSheet(this) { refreshTranslationRows() }.show()
         }
         binding.rowEngine.setOnClickListener {
-            TranslationEngineSheet(this) { refreshTranslationRows() }.show()
+            startActivity(Intent(this, TranslationEnginesActivity::class.java))
         }
 
         binding.rowDonate.setOnClickListener {

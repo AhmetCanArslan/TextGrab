@@ -1,46 +1,85 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="?attr/selectableItemBackground"
-    android:gravity="center_vertical"
-    android:minHeight="64dp"
-    android:orientation="horizontal"
-    android:paddingStart="@dimen/sheet_gutter"
-    android:paddingEnd="12dp">
-
-    <ImageView
-        android:id="@+id/engineCheck"
-        style="@style/ListItemLeadingIcon"
-        android:src="@drawable/ic_check"
-        app:tint="?attr/colorPrimary" />
+    android:layout_marginBottom="12dp"
+    style="?attr/materialCardViewOutlinedStyle"
+    app:cardCornerRadius="24dp"
+    app:checkedIcon="@null">
 
     <LinearLayout
-        style="@style/ListItemTextGroup"
-        android:paddingVertical="12dp">
-
-        <TextView
-            android:id="@+id/engineName"
-            style="@style/ListItemLabel" />
-
-        <TextView
-            android:id="@+id/engineSummary"
-            style="@style/ListItemSupportingText" />
-
-        <TextView
-            android:id="@+id/engineStatus"
-            style="@style/ListItemSupportingText"
-            android:layout_width="wrap_content"
-            android:layout_marginTop="2dp"
-            android:textColor="?attr/colorPrimary" />
-    </LinearLayout>
-
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/engineConfigure"
-        style="?attr/materialIconButtonStyle"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:contentDescription="@string/engine_configure"
-        app:icon="@drawable/ic_settings" />
-</LinearLayout>
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/engineHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="?attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:minHeight="72dp"
+            android:orientation="horizontal"
+            android:paddingVertical="16dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="8dp">
+
+            <com.google.android.material.radiobutton.MaterialRadioButton
+                android:id="@+id/engineRadio"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top"
+                android:clickable="false"
+                android:focusable="false"
+                android:importantForAccessibility="no"
+                android:minWidth="0dp"
+                android:minHeight="0dp" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/engineName"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+                <TextView
+                    android:id="@+id/engineSummary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/engineStatus"
+                    style="@style/Widget.Material3.Chip.Assist"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:clickable="false"
+                    android:focusable="false" />
+            </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/engineExpand"
+                style="?attr/materialIconButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/engine_configure"
+                android:rotation="90"
+                app:icon="@drawable/ic_chevron_right" />
+        </LinearLayout>
+
+        <include
+            android:id="@+id/config"
+            layout="@layout/engine_config"
+            android:visibility="gone" />
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>
