@@ -40,6 +40,8 @@ class SelectableOcrView @JvmOverloads constructor(
         fun onCodeTapped(code: QrScanner.Code)
 
         fun onRegionSelected(region: Rect) {}
+
+        fun onColorPicked(color: Int) {}
     }
 
     private val regionPath = Path()
@@ -69,6 +71,23 @@ class SelectableOcrView @JvmOverloads constructor(
     private var pinched = false
 
     var listener: Listener? = null
+
+    var colorPicking = false
+
+    private var picking = false
+    private var pickX = 0f
+    private var pickY = 0f
+    private var pickColor = 0
+    private var loupeAlpha = 0f
+    private var loupeAnimator: ValueAnimator? = null
+    private val loupeMatrix = Matrix()
+    private val loupePath = Path()
+    private val loupeBitmapPaint = Paint()
+    private val loupeRing = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val loupeOutline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOutline, Color.GRAY)
+    }
 
     var capturePreview = false
         set(value) {
@@ -954,7 +973,9 @@ class SelectableOcrView @JvmOverloads constructor(
                     performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                     notifySelection()
                     invalidate()
+                    return
                 }
+                if (bitmap != null) startPicking(e.x, e.y)
             }
         })
 
@@ -967,6 +988,14 @@ class SelectableOcrView @JvmOverloads constructor(
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (isAnimatingCapture || regionFinish >= 0f) return true
+        if (colorPicking && event.actionMasked == MotionEvent.ACTION_DOWN && bitmap != null) {
+            startPicking(event.x, event.y)
+            return true
+        }
+        if (picking) {
+            onPickTouch(event)
+            return true
+        }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 pinched = false
@@ -1056,6 +1085,88 @@ class SelectableOcrView @JvmOverloads constructor(
             notifySelection()
             invalidate()
         }
+    }
+
+    private fun onPickTouch(event: MotionEvent) {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_MOVE -> pickAt(event.x, event.y)
+            MotionEvent.ACTION_UP -> {
+                picking = false
+                fadeLoupeTo(0f)
+                performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                listener?.onColorPicked(pickColor)
+            }
+            MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
+                picking = false
+                fadeLoupeTo(0f)
+            }
+        }
+    }
+
+    private fun startPicking(x: Float, y: Float) {
+        picking = true
+        parent?.requestDisallowInterceptTouchEvent(true)
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        pickAt(x, y)
+        fadeLoupeTo(1f)
+    }
+
+    private fun pickAt(x: Float, y: Float) {
+        val bmp = bitmap ?: return
+        val p = toBitmapSpace(x, y)
+        val color = bmp.getPixel(p[0].toInt().coerceIn(0, bmp.width - 1), p[1].toInt().coerceIn(0, bmp.height - 1))
+        if (color != pickColor) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        pickColor = color
+        pickX = x
+        pickY = y
+        invalidate()
+    }
+
+    private fun fadeLoupeTo(target: Float) {
+        loupeAnimator?.cancel()
+        loupeAnimator = ValueAnimator.ofFloat(loupeAlpha, target).apply {
+            duration = LOUPE_FADE_MS
+            interpolator = if (target > 0f) EMPHASIZED_DECELERATE else EMPHASIZED_ACCELERATE
+            addUpdateListener {
+                loupeAlpha = it.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
+    }
+
+    override fun onDrawForeground(canvas: Canvas) {
+        super.onDrawForeground(canvas)
+        val bmp = bitmap ?: return
+        if (loupeAlpha <= 0f) return
+        val r = dp(LOUPE_RADIUS_DP)
+        val gap = r + dp(40f)
+        val cx = pickX.coerceIn(r, width - r)
+        val cy = if (pickY - gap - r >= 0f) pickY - gap else pickY + gap
+        val grow = 0.6f + 0.4f * loupeAlpha
+        canvas.save()
+        canvas.scale(grow, grow, pickX, pickY)
+        canvas.saveLayerAlpha(null, (loupeAlpha * 255).toInt())
+        loupePath.rewind()
+        loupePath.addCircle(cx, cy, r, Path.Direction.CW)
+        canvas.save()
+        canvas.clipPath(loupePath)
+        loupeMatrix.set(imageMatrix)
+        loupeMatrix.postScale(LOUPE_ZOOM, LOUPE_ZOOM, pickX, pickY)
+        loupeMatrix.postTranslate(cx - pickX, cy - pickY)
+        canvas.drawBitmap(bmp, loupeMatrix, loupeBitmapPaint)
+        canvas.restore()
+        val ink = if (ColorUtils.calculateLuminance(pickColor) > 0.5) Color.BLACK else Color.WHITE
+        loupeRing.color = ink
+        loupeRing.strokeWidth = dp(1.5f)
+        canvas.drawCircle(cx, cy, dp(5f), loupeRing)
+        loupeRing.color = pickColor
+        loupeRing.strokeWidth = dp(8f)
+        canvas.drawCircle(cx, cy, r, loupeRing)
+        loupeOutline.strokeWidth = dp(1f)
+        canvas.drawCircle(cx, cy, r + dp(4f), loupeOutline)
+        canvas.restore()
+        canvas.restore()
     }
 
     private fun toBitmapSpace(x: Float, y: Float): FloatArray =
@@ -1149,5 +1260,9 @@ class SelectableOcrView @JvmOverloads constructor(
 
         private const val CAPTURE_FIT_FRACTION = 0.87f
         private const val PREVIEW_CORNER_RADIUS_DP = 24f
+
+        private const val LOUPE_RADIUS_DP = 56f
+        private const val LOUPE_ZOOM = 6f
+        private const val LOUPE_FADE_MS = 200L
     }
 }
