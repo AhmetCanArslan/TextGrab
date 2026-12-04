@@ -638,12 +638,16 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         val sheet = BottomSheetDialog(this)
         val view = layoutInflater.inflate(R.layout.sheet_region, null)
         val text = currentResult?.textIn(RectF(region)).orEmpty()
-        for (id in intArrayOf(R.id.regionTextCard, R.id.regionCopy, R.id.regionSearchText, R.id.regionTranslate)) {
+        for (id in intArrayOf(R.id.regionTextCard, R.id.regionSearchText)) {
             view.findViewById<View>(id).isVisible = text.isNotEmpty()
         }
         view.findViewById<TextView>(R.id.regionText).text = text
         view.findViewById<View>(R.id.regionCopy).setOnClickListener {
-            copyToClipboard(text)
+            lifecycleScope.launch {
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newUri(contentResolver, getString(R.string.app_name), shotUri(shot)))
+                if (Build.VERSION.SDK_INT < 33) Snackbar.make(binding.root, R.string.copied, Snackbar.LENGTH_SHORT).show()
+            }
             sheet.dismiss()
         }
         view.findViewById<View>(R.id.regionSearchText).setOnClickListener {
@@ -797,15 +801,17 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
             .setInterpolator(if (visible) SelectableOcrView.EMPHASIZED_DECELERATE else SelectableOcrView.EMPHASIZED_ACCELERATE)
     }
 
+    private suspend fun shotUri(shot: Bitmap): Uri = withContext(Dispatchers.IO) {
+        val dir = File(cacheDir, "shots").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }
+        val file = File(dir, "TextGrab_${System.currentTimeMillis()}.png")
+        file.outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        FileProvider.getUriForFile(this@MainActivity, "$packageName.files", file)
+    }
+
     private fun shareRegion(shot: Bitmap, target: android.content.ComponentName? = null) {
         lifecycleScope.launch {
-            val uri = withContext(Dispatchers.IO) {
-                val dir = File(cacheDir, "shots").apply { mkdirs() }
-                dir.listFiles()?.forEach { it.delete() }
-                val file = File(dir, "TextGrab_${System.currentTimeMillis()}.png")
-                file.outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                FileProvider.getUriForFile(this@MainActivity, "$packageName.files", file)
-            }
+            val uri = shotUri(shot)
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = "image/png"
                 putExtra(Intent.EXTRA_STREAM, uri)
