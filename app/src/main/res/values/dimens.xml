@@ -11,4 +11,5 @@
     <dimen name="toolbar_margin">4dp</dimen>
     <dimen name="home_button_spacing">6dp</dimen>
     <dimen name="list_icon">20dp</dimen>
+    <dimen name="sheet_gutter_negative">-16dp</dimen>
 </resources>

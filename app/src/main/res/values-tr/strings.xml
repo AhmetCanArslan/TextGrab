@@ -103,9 +103,7 @@
     <string name="projection_stop">Durdur</string>
     <string name="region_search_text">Metni ara</string>
     <string name="region_search_image">%1$s ile ara</string>
-    <string name="region_search_with">Şununla ara</string>
     <string name="region_search_image_any">Görseli ara</string>
-    <string name="region_preview">Seçilen alan</string>
     <string name="save">Kaydet</string>
     <string name="region_saved">Resimler klasörüne kaydedildi</string>
     <string name="region_save_failed">Görsel kaydedilemedi</string>

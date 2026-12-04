@@ -69,9 +69,7 @@
     <string name="projection_stop">Beenden</string>
     <string name="region_search_text">Text suchen</string>
     <string name="region_search_image">Mit %1$s suchen</string>
-    <string name="region_search_with">Suchen mit</string>
     <string name="region_search_image_any">Bild suchen</string>
-    <string name="region_preview">Ausgewählter Bereich</string>
     <string name="save">Speichern</string>
     <string name="region_saved">In „Bilder“ gespeichert</string>
     <string name="region_save_failed">Bild konnte nicht gespeichert werden</string>

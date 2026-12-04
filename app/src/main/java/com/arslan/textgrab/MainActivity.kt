@@ -629,9 +629,10 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         val shot = Bitmap.createBitmap(source, region.left, region.top, region.width(), region.height())
         val sheet = BottomSheetDialog(this)
         val view = layoutInflater.inflate(R.layout.sheet_region, null)
-        view.findViewById<ImageView>(R.id.regionPreview).setImageBitmap(shot)
         val text = currentResult?.textIn(RectF(region)).orEmpty()
-        view.findViewById<View>(R.id.regionTextGroup).isVisible = text.isNotEmpty()
+        for (id in intArrayOf(R.id.regionTextCard, R.id.regionCopy, R.id.regionSearchText, R.id.regionTranslate)) {
+            view.findViewById<View>(id).isVisible = text.isNotEmpty()
+        }
         view.findViewById<TextView>(R.id.regionText).text = text
         view.findViewById<View>(R.id.regionCopy).setOnClickListener {
             copyToClipboard(text)
