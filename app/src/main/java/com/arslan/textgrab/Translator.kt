@@ -44,6 +44,8 @@ object Translator {
 
     private const val MIN_HEIGHT_RATIO = 0.7f
 
+    private const val SAME_BLOCK_HEIGHT_RATIO = 0.5f
+
     private const val MAX_LOOSE_GAP = 1.6f
 
     private const val SPACING_SLACK = 1.4f
@@ -237,9 +239,9 @@ object Translator {
         val gap = b.top - a.bottom
         if (gap < -0.6f * height) return false
 
-        if (min(a.height(), b.height()) / height < MIN_HEIGHT_RATIO) return false
-
         val sameBlock = result.lineBlocks[prev] == result.lineBlocks[id]
+        val minRatio = if (sameBlock) SAME_BLOCK_HEIGHT_RATIO else MIN_HEIGHT_RATIO
+        if (min(a.height(), b.height()) / height < minRatio) return false
         val prevText = texts[prev].trimEnd()
         val nextText = texts[id].trimStart()
         val runsOn = prevText.lastOrNull()?.let { it.isLetter() || it == ',' } == true &&

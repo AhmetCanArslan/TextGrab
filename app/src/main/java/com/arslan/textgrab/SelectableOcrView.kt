@@ -209,6 +209,8 @@ class SelectableOcrView @JvmOverloads constructor(
     }
     private val overlayBgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val overlayTextPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
+    private val sizePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val sizeBounds = Rect()
     private val backgroundPaint = Paint().apply {
         color = MaterialColors.getColor(
             this@SelectableOcrView,
@@ -813,8 +815,18 @@ class SelectableOcrView @JvmOverloads constructor(
             val fm = overlayTextPaint.fontMetrics
             val baseline = box.centerY() - (fm.ascent + fm.descent) / 2f
             val rtl = isRtl(text)
-            overlayTextPaint.textAlign = if (rtl) Paint.Align.RIGHT else Paint.Align.LEFT
-            canvas.drawText(text, if (rtl) box.right else box.left, baseline, overlayTextPaint)
+            val centered = isCentered(listOf(box))
+            overlayTextPaint.textAlign = when {
+                centered -> Paint.Align.CENTER
+                rtl -> Paint.Align.RIGHT
+                else -> Paint.Align.LEFT
+            }
+            val x = when {
+                centered -> box.centerX()
+                rtl -> box.right
+                else -> box.left
+            }
+            canvas.drawText(text, x, baseline, overlayTextPaint)
         }
         canvas.restore()
     }
@@ -836,10 +848,11 @@ class SelectableOcrView @JvmOverloads constructor(
             val box = RectF(r.lineBoxes[ids[0]]).apply { ids.forEach { union(r.lineBoxes[it]) } }
             val width = box.width().toInt()
             if (width <= 0) return@mapNotNull null
-            val heights = ids.map { r.lineBoxes[it].height() }.sorted()
-            val start = heights[heights.size / 2] * 0.75f
+            val sizes = ids.map { fontSize(r.lineTexts[it], r.lineBoxes[it].height()) }.sorted()
+            val start = sizes[sizes.size / 2]
+            val align = if (isCentered(ids.map { r.lineBoxes[it] })) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_NORMAL
             val paint = TextPaint(overlayTextPaint).apply {
-                color = colors[ids[0]].second
+                color = ids.groupingBy { colors[it].second }.eachCount().maxBy { it.value }.key
                 textScaleX = 1f
                 textAlign = Paint.Align.LEFT
             }
@@ -848,7 +861,7 @@ class SelectableOcrView @JvmOverloads constructor(
             while (true) {
                 paint.textSize = size
                 layout = StaticLayout.Builder.obtain(block.text, 0, block.text.length, paint, width)
-                    .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                    .setAlignment(align)
                     .setIncludePad(false)
                     .setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY)
                     .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NORMAL)
@@ -864,9 +877,10 @@ class SelectableOcrView @JvmOverloads constructor(
     private fun computeOverlayStyles(texts: List<String?>): List<Pair<Float, Float>> {
         val r = result ?: return emptyList()
         val paint = Paint(overlayTextPaint)
+        val bases = r.lineBoxes.mapIndexed { i, box -> fontSize(r.lineTexts[i], box.height()) }
         val sizes = r.lineBoxes.mapIndexed { i, box ->
             val text = texts.getOrNull(i)
-            val base = box.height() * 0.8f
+            val base = bases[i]
             if (text.isNullOrEmpty()) return@mapIndexed Float.MAX_VALUE
             paint.textSize = base
             val w = paint.measureText(text)
@@ -880,11 +894,25 @@ class SelectableOcrView @JvmOverloads constructor(
         return r.lineBoxes.mapIndexed { i, box ->
             val text = texts.getOrNull(i)
             if (text.isNullOrEmpty()) return@mapIndexed 0f to 1f
-            val size = min(blockSize.getValue(r.lineBlocks[i]), box.height() * 0.8f)
+            val size = min(blockSize.getValue(r.lineBlocks[i]), bases[i])
             paint.textSize = size
             val w = paint.measureText(text)
             size to if (w > box.width()) max(box.width() / w, MIN_TEXT_SCALE_X) else 1f
         }
+    }
+
+    private fun fontSize(text: String, boxHeight: Float): Float {
+        sizePaint.textSize = SIZE_PROBE
+        sizePaint.getTextBounds(text, 0, text.length, sizeBounds)
+        return if (sizeBounds.height() > 0) boxHeight * SIZE_PROBE / sizeBounds.height() else boxHeight * 0.8f
+    }
+
+    private fun isCentered(boxes: List<RectF>): Boolean {
+        val w = bitmap?.width ?: return false
+        val tolerance = w * CENTER_TOLERANCE
+        if (boxes.maxOf { it.centerX() } - boxes.minOf { it.centerX() } > tolerance) return false
+        if (boxes.size > 1) return boxes.maxOf { it.left } - boxes.minOf { it.left } > tolerance
+        return abs(boxes[0].centerX() - w / 2f) < tolerance
     }
 
     private fun fadeOverlayTo(target: Float) {
@@ -929,10 +957,29 @@ class SelectableOcrView @JvmOverloads constructor(
             src.copy(Bitmap.Config.ARGB_8888, false) else src
         return r.lineBoxes.map { box ->
             val bg = borderColor(bmp, box)
-            val luminance = 0.299 * Color.red(bg) + 0.587 * Color.green(bg) + 0.114 * Color.blue(bg)
-            bg to if (luminance > 140) 0xFF202124.toInt() else Color.WHITE
+            bg to inkColor(bmp, box, bg)
         }.also { if (bmp !== src) bmp.recycle() }
     }
+
+    private fun inkColor(bmp: Bitmap, box: RectF, bg: Int): Int {
+        val left = box.left.toInt().coerceIn(0, bmp.width - 1)
+        val right = box.right.toInt().coerceIn(0, bmp.width - 1)
+        val top = box.top.toInt().coerceIn(0, bmp.height - 1)
+        val bottom = box.bottom.toInt().coerceIn(0, bmp.height - 1)
+        val far = ArrayList<Int>()
+        for (y in top..bottom step max(1, (bottom - top) / 12)) {
+            for (x in left..right step max(1, (right - left) / 64)) {
+                val c = bmp.getPixel(x, y)
+                if (colorDistance(c, bg) > INK_MIN_DISTANCE) far.add(c)
+            }
+        }
+        val bucket = far.groupBy { (Color.red(it) shr 5 shl 10) or (Color.green(it) shr 5 shl 5) or (Color.blue(it) shr 5) }
+            .values.maxByOrNull { it.size } ?: return if (ColorUtils.calculateLuminance(bg) > 0.5) Color.BLACK else Color.WHITE
+        return Color.rgb(bucket.sumOf { Color.red(it) } / bucket.size, bucket.sumOf { Color.green(it) } / bucket.size, bucket.sumOf { Color.blue(it) } / bucket.size)
+    }
+
+    private fun colorDistance(a: Int, b: Int): Int =
+        abs(Color.red(a) - Color.red(b)) + abs(Color.green(a) - Color.green(b)) + abs(Color.blue(a) - Color.blue(b))
 
     private fun borderColor(bmp: Bitmap, box: RectF): Int {
         val margin = max(2f, box.height() * 0.15f)
@@ -1359,6 +1406,9 @@ class SelectableOcrView @JvmOverloads constructor(
         private const val OVERLAY_FADE_MS = 180f
 
         private const val MIN_TEXT_SHRINK = 0.6f
+        private const val SIZE_PROBE = 100f
+        private const val CENTER_TOLERANCE = 0.03f
+        private const val INK_MIN_DISTANCE = 120
         private const val MIN_TEXT_SCALE_X = 0.7f
 
         private const val CAPTURE_FIT_FRACTION = 0.87f
