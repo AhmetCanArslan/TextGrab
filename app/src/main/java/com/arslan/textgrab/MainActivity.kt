@@ -104,13 +104,13 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
 
     private var launchedForCamera = false
     private var cameraOpen = false
-    private var viewingCameraPhoto = false
+    private var viewingPickedImage = false
 
     private val takePhoto =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             cameraOpen = false
             when {
-                result.resultCode == RESULT_OK -> openImage(Uri.fromFile(cameraFile), fromCamera = true)
+                result.resultCode == RESULT_OK -> openImage(Uri.fromFile(cameraFile))
                 launchedForCamera -> finish()
                 binding.viewerGroup.isVisible -> Unit
                 this is CaptureViewerActivity -> finish()
@@ -351,7 +351,7 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
                 when {
                     photoTaken -> {
                         launchedForCamera = true
-                        openImage(Uri.fromFile(cameraFile), fromCamera = true)
+                        openImage(Uri.fromFile(cameraFile))
                     }
                     cameraOpen -> showCameraPending()
                     else -> showHome()
@@ -368,15 +368,15 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
 
     private fun showCameraPending() {
         clearViewerContent()
-        viewingCameraPhoto = false
+        viewingPickedImage = false
         binding.homeGroup.isVisible = false
         binding.viewerGroup.isVisible = false
         binding.progressGroup.isVisible = false
     }
 
-    private fun openImage(uri: Uri, fromCamera: Boolean = false) {
-        viewingCameraPhoto = fromCamera
-        setCapturePreview(fromCamera)
+    private fun openImage(uri: Uri) {
+        viewingPickedImage = true
+        setCapturePreview(true)
 
         showViewer(loading = true)
         startOcr {
@@ -384,13 +384,11 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
                 val bitmap = try {
                     ImageLoader.load(this@MainActivity, uri)
                 } finally {
-                    if (fromCamera) cameraFile.delete()
+                    if (uri.path == cameraFile.path) cameraFile.delete()
                 }
                 showImage(bitmap)
-                if (fromCamera) {
-                    binding.ocrView.playCaptureEntry()
-                    playToolbarEntry()
-                }
+                binding.ocrView.playCaptureEntry()
+                playToolbarEntry()
                 recognize(bitmap)
             } catch (e: CancellationException) {
                 throw e
@@ -407,7 +405,7 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
     }
 
     private fun openCapture(capture: CaptureHolder.Capture) {
-        viewingCameraPhoto = false
+        viewingPickedImage = false
         setCapturePreview(true)
         clearOpenTransition()
 
@@ -526,7 +524,7 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         binding.viewerGroup.isVisible = false
         binding.progressGroup.isVisible = false
         launchedWithImage = false
-        viewingCameraPhoto = false
+        viewingPickedImage = false
     }
 
     private fun showViewer(loading: Boolean) {
@@ -552,7 +550,7 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
     }
 
     private fun onBackFromViewer() {
-        if (viewingCameraPhoto) {
+        if (viewingPickedImage) {
             launchCamera()
             return
         }
