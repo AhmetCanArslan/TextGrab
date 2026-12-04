@@ -92,11 +92,12 @@ object Translator {
         context: Context,
         result: OcrEngine.Result,
         target: String,
+        only: Set<Int>?,
         onPrepare: () -> Unit,
     ): Outcome {
         val texts = result.lineTexts
         val out = arrayOfNulls<String>(texts.size)
-        val paragraphs = paragraphs(result, texts)
+        val paragraphs = paragraphs(result, texts).filter { p -> only == null || p.lines.any { it in only } }
         if (paragraphs.isEmpty()) return Outcome(out.toList(), emptySet())
 
         val screen = screenLanguages(result.fullText)

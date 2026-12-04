@@ -244,6 +244,11 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         }
         binding.toolbarSelectAll.setOnClickListener { binding.ocrView.selectAll() }
         binding.toolbarShare.setOnClickListener { binding.ocrView.selectedText?.let { shareText(it) } }
+        binding.toolbarTranslate.setOnClickListener {
+            val lines = binding.ocrView.selectedLines ?: return@setOnClickListener
+            binding.ocrView.clearSelection()
+            translateScreen(lines)
+        }
         binding.toolbarSearch.setOnClickListener { binding.ocrView.selectedText?.let { searchWeb(it) } }
 
         onBackPressedDispatcher.addCallback(this) {
@@ -893,7 +898,7 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         sheet.show()
     }
 
-    private fun translateScreen() {
+    private fun translateScreen(lines: Set<Int>? = null) {
         val target = Translator.defaultTarget(this)
         translateJob?.cancel()
         if (ocrJob?.isActive == true) binding.ocrView.clearSelection()
@@ -907,7 +912,7 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
             binding.ocrProgress.show()
             var downloadNote: Snackbar? = null
             try {
-                val outcome = Translator.translate(this@MainActivity, result, target) {
+                val outcome = Translator.translate(this@MainActivity, result, target, lines) {
                     downloadNote = Snackbar.make(
                         binding.root, R.string.downloading_models, Snackbar.LENGTH_INDEFINITE
                     ).also { it.show() }

@@ -314,6 +314,13 @@ class SelectableOcrView @JvmOverloads constructor(
 
     fun hasSelection() = selStart != -1
 
+    val selectedLines: Set<Int>?
+        get() {
+            val r = result ?: return null
+            if (selStart == -1) return null
+            return (selStart..selEnd).mapTo(HashSet()) { r.words[it].lineId }
+        }
+
     val selectedText: String?
         get() {
             val r = result ?: return null

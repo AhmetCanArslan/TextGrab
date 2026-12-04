@@ -494,6 +494,14 @@
                         app:icon="@drawable/ic_select_all" />
 
                     <com.google.android.material.button.MaterialButton
+                        android:id="@+id/toolbarTranslate"
+                        style="@style/ToolbarIconButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/translate"
+                        app:icon="@drawable/ic_translate" />
+
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/toolbarShare"
                         style="@style/ToolbarIconButton"
                         android:layout_width="wrap_content"
