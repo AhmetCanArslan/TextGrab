@@ -645,18 +645,18 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         val engines = view.findViewById<android.view.ViewGroup>(R.id.regionEngines)
         val found = imageSearchApps()
         for (app in found.ifEmpty { listOf(null) }) {
-            val button = com.google.android.material.chip.Chip(this)
+            val button = layoutInflater.inflate(R.layout.item_share_target, engines, false)
+            val icon = button.findViewById<ImageView>(R.id.targetIcon)
+            val label = button.findViewById<TextView>(R.id.targetLabel)
             if (app != null) {
                 val name = app.activityInfo.applicationInfo.loadLabel(packageManager)
-                button.text = name
-                button.chipIcon = app.loadIcon(packageManager)
+                label.text = name
+                icon.setImageDrawable(app.loadIcon(packageManager))
                 button.contentDescription = getString(R.string.region_search_image, name)
             } else {
-                button.text = getString(R.string.region_search_image_any)
-                button.setChipIconResource(R.drawable.ic_search)
+                label.text = getString(R.string.region_search_image_any)
+                icon.setImageResource(R.drawable.ic_search)
             }
-            button.chipIconSize = resources.displayMetrics.density * 24f
-            button.isChipIconVisible = true
             button.setOnClickListener {
                 shareRegion(shot, app?.activityInfo?.let { android.content.ComponentName(it.packageName, it.name) })
                 sheet.dismiss()
