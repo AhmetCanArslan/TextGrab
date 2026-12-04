@@ -22,7 +22,10 @@ import android.graphics.RectF
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
+import android.view.animation.OvershootInterpolator
 import android.widget.TextView
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
@@ -32,6 +35,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.descendants
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
@@ -57,6 +61,9 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
 
         private const val STATE_LAUNCHED_FOR_CAMERA = "launched_for_camera"
         private const val TOP_BAR_MORPH_MS = 350L
+        private const val BUTTON_PRESS_SCALE = 0.88f
+        private const val SPRING_TENSION = 2.5f
+        private const val SPRING_MS = 320L
         private const val STATE_CAMERA_OPEN = "camera_open"
 
         private const val SELECTION_POLL_MS = 200L
@@ -163,6 +170,19 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         binding.btnCamera.setOnClickListener { launchCamera() }
         binding.btnSourceCamera.isVisible = binding.btnCamera.isVisible
         binding.btnColorPick.addOnCheckedChangeListener { _, checked -> binding.ocrView.colorPicking = checked }
+        for (button in binding.topBar.descendants.filterIsInstance<com.google.android.material.button.MaterialButton>()) {
+            button.setOnTouchListener { v, e ->
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                        springScale(v, BUTTON_PRESS_SCALE, SelectableOcrView.EMPHASIZED_DECELERATE)
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                        springScale(v, 1f, OvershootInterpolator(SPRING_TENSION))
+                }
+                false
+            }
+        }
         binding.btnSourcePick.setOnClickListener { binding.btnPick.performClick() }
         binding.btnSourceCamera.setOnClickListener {
             cameraOpen = true
@@ -666,6 +686,10 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         sheet.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
         slideAwayOnBack(sheet)
         sheet.show()
+    }
+
+    private fun springScale(view: View, scale: Float, easing: android.animation.TimeInterpolator) {
+        view.animate().scaleX(scale).scaleY(scale).setStartDelay(0).setDuration(SPRING_MS).setInterpolator(easing)
     }
 
     private fun morphTopBar(change: () -> Unit) {
