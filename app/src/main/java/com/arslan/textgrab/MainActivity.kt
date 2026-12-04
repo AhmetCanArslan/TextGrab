@@ -574,6 +574,8 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         binding.ocrView.clear()
         currentBitmap = null
         currentResult = null
+        translations.clear()
+        translatedResult = null
     }
 
     private fun onBackFromViewer() {
@@ -927,11 +929,16 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
             binding.ocrProgress.show()
             var downloadNote: Snackbar? = null
             try {
-                val outcome = Translator.translate(this@MainActivity, result, target, lines) {
+                if (translatedResult !== result) {
+                    translations.clear()
+                    translatedResult = result
+                }
+                val key = "${EngineSettings.selectedId(this@MainActivity)}|$target|${lines?.sorted()}"
+                val outcome = translations[key] ?: Translator.translate(this@MainActivity, result, target, lines) {
                     downloadNote = Snackbar.make(
                         binding.root, R.string.downloading_models, Snackbar.LENGTH_INDEFINITE
                     ).also { it.show() }
-                }
+                }.also { translations[key] = it }
                 if (currentResult !== result) return@launch
                 if (outcome.sources.isEmpty()) {
                     Snackbar.make(
@@ -968,6 +975,9 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
             }
         }
     }
+
+    private val translations = HashMap<String, Translator.Outcome>()
+    private var translatedResult: OcrEngine.Result? = null
 
     private fun resetTranslation() {
         translateJob?.cancel()
