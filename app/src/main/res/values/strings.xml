@@ -16,10 +16,8 @@
 
     <string name="back">Back</string>
     <string name="copy">Copy</string>
-    <string name="copy_all">Copy all text</string>
     <string name="copied">Copied to clipboard</string>
     <string name="share">Share</string>
-    <string name="select_all">Select all</string>
     <string name="select_all_short">All</string>
     <string name="search_web">Search the web</string>
     <string name="view_as_text">View as text</string>

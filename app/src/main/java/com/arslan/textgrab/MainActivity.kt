@@ -198,10 +198,6 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
             runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.buymeacoffee_url)))) }
         }
         binding.btnBack.setOnClickListener { onBackFromViewer() }
-        binding.btnSelectAll.setOnClickListener { binding.ocrView.selectAll() }
-        binding.btnCopyAll.setOnClickListener {
-            currentResult?.fullText?.takeIf { it.isNotBlank() }?.let { copyToClipboard(it) }
-        }
         binding.btnShareAll.setOnClickListener {
             currentResult?.fullText?.takeIf { it.isNotBlank() }?.let { shareText(it) }
         }

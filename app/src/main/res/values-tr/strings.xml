@@ -15,10 +15,8 @@
 
     <string name="back">Geri</string>
     <string name="copy">Kopyala</string>
-    <string name="copy_all">Tüm metni kopyala</string>
     <string name="copied">Panoya kopyalandı</string>
     <string name="share">Paylaş</string>
-    <string name="select_all">Tümünü seç</string>
     <string name="select_all_short">Tümü</string>
     <string name="search_web">Web\'de ara</string>
     <string name="view_as_text">Metin olarak göster</string>

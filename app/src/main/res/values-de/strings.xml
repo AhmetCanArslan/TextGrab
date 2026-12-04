@@ -15,10 +15,8 @@
 
     <string name="back">Zurück</string>
     <string name="copy">Kopieren</string>
-    <string name="copy_all">Gesamten Text kopieren</string>
     <string name="copied">In Zwischenablage kopiert</string>
     <string name="share">Teilen</string>
-    <string name="select_all">Alles auswählen</string>
     <string name="select_all_short">Alles</string>
     <string name="search_web">Im Web suchen</string>
     <string name="view_as_text">Als Text anzeigen</string>

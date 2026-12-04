@@ -420,14 +420,6 @@
                     app:icon="@drawable/ic_back" />
 
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnSelectAll"
-                    style="@style/ToolbarIconButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:contentDescription="@string/select_all"
-                    app:icon="@drawable/ic_select_all" />
-
-                <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnTextMode"
                     style="@style/ToolbarIconButton"
                     android:layout_width="wrap_content"
@@ -443,14 +435,6 @@
                     android:checkable="true"
                     android:contentDescription="@string/translate"
                     app:icon="@drawable/ic_translate" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnCopyAll"
-                    style="@style/ToolbarIconButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:contentDescription="@string/copy_all"
-                    app:icon="@drawable/ic_copy" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnShareAll"
