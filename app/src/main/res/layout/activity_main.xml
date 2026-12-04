@@ -457,14 +457,6 @@
                     android:checkable="true"
                     android:contentDescription="@string/translate"
                     app:icon="@drawable/ic_translate" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnShareAll"
-                    style="@style/ToolbarIconButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:contentDescription="@string/share"
-                    app:icon="@drawable/ic_share" />
             </LinearLayout>
         </com.google.android.material.floatingtoolbar.FloatingToolbarLayout>
 

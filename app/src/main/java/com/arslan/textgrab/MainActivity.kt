@@ -206,9 +206,6 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
             runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.buymeacoffee_url)))) }
         }
         binding.btnBack.setOnClickListener { onBackFromViewer() }
-        binding.btnShareAll.setOnClickListener {
-            currentResult?.fullText?.takeIf { it.isNotBlank() }?.let { shareText(it) }
-        }
         binding.btnTextMode.setOnClickListener { showTextSheet() }
         binding.btnTranslateAll.setOnClickListener {
             if (binding.ocrView.translations != null) resetTranslation() else translateScreen()
