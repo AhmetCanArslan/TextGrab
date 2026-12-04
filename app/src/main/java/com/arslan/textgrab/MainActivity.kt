@@ -36,6 +36,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.descendants
+import androidx.core.view.doOnLayout
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
@@ -685,6 +686,12 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         sheet.behavior.skipCollapsed = true
         sheet.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
         slideAwayOnBack(sheet)
+        sheet.window?.setDimAmount(0f)
+        sheet.setOnShowListener {
+            val panel = sheet.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+            panel?.doOnLayout { binding.ocrView.focusRegion((binding.root.height - it.height).toFloat()) }
+        }
+        sheet.setOnDismissListener { binding.ocrView.releaseRegion() }
         sheet.show()
     }
 

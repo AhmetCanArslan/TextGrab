@@ -55,6 +55,10 @@ class SelectableOcrView @JvmOverloads constructor(
     private var regionDim = 0f
 
     private var regionFinish = -1f
+    private val heldRect = Path()
+    private val heldBounds = RectF()
+    private var heldAlpha = 0f
+    private var matrixAnimator: ValueAnimator? = null
     private var finishAnimator: ValueAnimator? = null
 
     private val regionFx = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -247,6 +251,7 @@ class SelectableOcrView @JvmOverloads constructor(
         selStart = -1
         selEnd = -1
         translations = null
+        dropHeld()
         if (width > 0 && height > 0) resetFit()
         invalidate()
     }
@@ -268,6 +273,7 @@ class SelectableOcrView @JvmOverloads constructor(
 
     fun clear() {
         resetRegion()
+        dropHeld()
         captureAnimator?.cancel()
         captureAnimator = null
         overlayAnimator?.cancel()
@@ -519,6 +525,8 @@ class SelectableOcrView @JvmOverloads constructor(
             post { if (captureProgress < 1f) animateCaptureTo(1f, EMPHASIZED_DECELERATE) }
         }
 
+        if (heldAlpha > 0f) drawHeld(canvas)
+
         if (regionDrawing) {
             drawRegion(canvas)
             return
@@ -542,7 +550,7 @@ class SelectableOcrView @JvmOverloads constructor(
         val h = height.toFloat()
         val f = regionFinish
         val out = if (f < 0f) 0f else ((f - 0.55f) / 0.45f).coerceIn(0f, 1f)
-        regionDimPaint.alpha = (REGION_DIM_ALPHA * regionDim * (1f - out)).toInt()
+        regionDimPaint.alpha = (REGION_DIM_ALPHA * regionDim).toInt()
         canvas.drawRect(0f, 0f, w, h, regionDimPaint)
         regionDimPaint.alpha = REGION_DIM_ALPHA
         regionPath.computeBounds(regionBounds, true)
@@ -550,7 +558,7 @@ class SelectableOcrView @JvmOverloads constructor(
 
         if (f >= 0f) {
             canvas.save()
-            canvas.clipPath(regionClosed)
+            canvas.clipPath(heldRectPath())
             bitmap?.let { canvas.drawBitmap(it, imageMatrix, bitmapPaint) }
             val band = b.width() * 0.6f + dp(40f)
             val x = b.left - band + (b.width() + band * 2) * EMPHASIZED_DECELERATE.getInterpolation(min(1f, f / 0.8f))
@@ -573,6 +581,7 @@ class SelectableOcrView @JvmOverloads constructor(
             regionStroke.alpha = (alpha * fade).toInt()
             canvas.drawPath(if (f >= 0f) regionClosed else regionPath, regionStroke)
         }
+        if (f >= 0f) drawHeldRect(canvas, 1f - fade)
         if (f < 0f) {
             val r = dp(22f)
             tipPaint.shader = android.graphics.RadialGradient(
@@ -611,6 +620,7 @@ class SelectableOcrView @JvmOverloads constructor(
         val region = bitmapRegion(regionBounds) ?: return resetRegion()
         regionClosed.set(regionPath)
         regionClosed.close()
+        heldBounds.set(region)
         performHapticFeedback(
             if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.CONTEXT_CLICK
         )
@@ -629,6 +639,7 @@ class SelectableOcrView @JvmOverloads constructor(
                 override fun onAnimationEnd(animation: Animator) {
                     if (cancelled) return
                     finishAnimator = null
+                    heldAlpha = regionDim
                     resetRegion()
                     listener?.onRegionSelected(region)
                 }
@@ -652,6 +663,93 @@ class SelectableOcrView @JvmOverloads constructor(
             MotionEvent.ACTION_CANCEL -> resetRegion()
         }
         invalidate()
+    }
+
+    fun focusRegion(visibleBottom: Float) {
+        val b = heldBounds
+        if (b.isEmpty) return
+        val availW = width.toFloat()
+        val availH = visibleBottom - topInset
+        val scale = min(min(availW / b.width(), availH / b.height()) * REGION_FOCUS_FILL, fitScale * MAX_ZOOM)
+        val target = Matrix()
+        target.setScale(scale, scale)
+        target.postTranslate(availW / 2f - b.centerX() * scale, topInset + availH / 2f - b.centerY() * scale)
+        animateMatrixTo(target)
+    }
+
+    fun releaseRegion() {
+        val from = Matrix(imageMatrix)
+        resetFit()
+        val rest = Matrix(imageMatrix)
+        imageMatrix.set(from)
+        syncInverse()
+        animateMatrixTo(rest)
+        ValueAnimator.ofFloat(heldAlpha, 0f).apply {
+            duration = REGION_FOCUS_MS
+            interpolator = EMPHASIZED_ACCELERATE
+            addUpdateListener {
+                heldAlpha = it.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
+        heldBounds.setEmpty()
+    }
+
+    private fun animateMatrixTo(target: Matrix) {
+        val from = FloatArray(9).also { imageMatrix.getValues(it) }
+        val to = FloatArray(9).also { target.getValues(it) }
+        val now = FloatArray(9)
+        matrixAnimator?.cancel()
+        matrixAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = REGION_FOCUS_MS
+            interpolator = EMPHASIZED_DECELERATE
+            addUpdateListener {
+                val f = it.animatedValue as Float
+                for (i in 0..8) now[i] = from[i] + (to[i] - from[i]) * f
+                imageMatrix.setValues(now)
+                currentScale = now[Matrix.MSCALE_X]
+                syncInverse()
+                invalidate()
+            }
+            start()
+        }
+    }
+
+    private fun dropHeld() {
+        matrixAnimator?.cancel()
+        heldAlpha = 0f
+        heldBounds.setEmpty()
+    }
+
+    private fun heldRectPath(): Path {
+        tmpRect.set(heldBounds)
+        imageMatrix.mapRect(tmpRect)
+        heldRect.rewind()
+        heldRect.addRoundRect(tmpRect, dp(REGION_RECT_CORNER_DP), dp(REGION_RECT_CORNER_DP), Path.Direction.CW)
+        return heldRect
+    }
+
+    private fun drawHeld(canvas: Canvas) {
+        canvas.save()
+        canvas.clipOutPath(heldRectPath())
+        regionDimPaint.alpha = (REGION_DIM_ALPHA * heldAlpha).toInt()
+        canvas.drawPaint(regionDimPaint)
+        regionDimPaint.alpha = REGION_DIM_ALPHA
+        canvas.restore()
+        drawHeldRect(canvas, heldAlpha)
+    }
+
+    private fun drawHeldRect(canvas: Canvas, strength: Float) {
+        val path = heldRectPath()
+        sweepMatrix.setRotate(regionPhase * 360f)
+        sweepMatrix.postTranslate(tmpRect.centerX(), tmpRect.centerY())
+        regionSweep.setLocalMatrix(sweepMatrix)
+        for ((width, alpha) in REGION_GLOW) {
+            regionStroke.strokeWidth = dp(width)
+            regionStroke.alpha = (alpha * strength).toInt()
+            canvas.drawPath(path, regionStroke)
+        }
     }
 
     private fun bitmapRegion(viewBox: RectF): Rect? {
@@ -1002,6 +1100,7 @@ class SelectableOcrView @JvmOverloads constructor(
             MotionEvent.ACTION_DOWN -> {
                 pinched = false
                 zoomAnimator?.cancel()
+                matrixAnimator?.cancel()
             }
             MotionEvent.ACTION_POINTER_DOWN -> pinched = true
         }
@@ -1224,6 +1323,9 @@ class SelectableOcrView @JvmOverloads constructor(
         private const val MIN_REGION_DP = 24f
         private const val REGION_SWEEP_MS = 1600L
         private const val REGION_FINISH_MS = 650L
+        private const val REGION_FOCUS_MS = 650L
+        private const val REGION_FOCUS_FILL = 0.85f
+        private const val REGION_RECT_CORNER_DP = 12f
         private const val REGION_DIM_STEP = 0.08f
         private val REGION_COLORS = intArrayOf(
             0xFF4285F4.toInt(), 0xFFA142F4.toInt(), 0xFFEA4335.toInt(),
