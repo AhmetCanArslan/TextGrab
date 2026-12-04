@@ -62,6 +62,7 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
 
         private const val STATE_LAUNCHED_FOR_CAMERA = "launched_for_camera"
         private const val TOP_BAR_MORPH_MS = 350L
+        private const val TOP_BAR_SLIDE_MS = 350L
         private const val BUTTON_PRESS_SCALE = 0.88f
         private const val SPRING_TENSION = 2.5f
         private const val SPRING_MS = 320L
@@ -697,7 +698,11 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
             val panel = sheet.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
             panel?.doOnLayout { binding.ocrView.focusRegion((binding.root.height - it.height).toFloat()) }
         }
-        sheet.setOnDismissListener { binding.ocrView.releaseRegion() }
+        slideTopBar(visible = false)
+        sheet.setOnDismissListener {
+            binding.ocrView.releaseRegion()
+            slideTopBar(visible = true)
+        }
         sheet.show()
     }
 
@@ -778,6 +783,16 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
             .filter { it.activityInfo.packageName !in general }
             .distinctBy { it.activityInfo.packageName }
             .sortedBy { it.activityInfo.applicationInfo.loadLabel(packageManager).toString().lowercase() }
+    }
+
+    private fun slideTopBar(visible: Boolean) {
+        val bar = binding.topBar
+        bar.animate()
+            .alpha(if (visible) 1f else 0f)
+            .translationY(if (visible) 0f else -bar.bottom.toFloat())
+            .setStartDelay(0)
+            .setDuration(TOP_BAR_SLIDE_MS)
+            .setInterpolator(if (visible) SelectableOcrView.EMPHASIZED_DECELERATE else SelectableOcrView.EMPHASIZED_ACCELERATE)
     }
 
     private fun shareRegion(shot: Bitmap, target: android.content.ComponentName? = null) {
