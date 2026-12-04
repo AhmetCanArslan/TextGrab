@@ -675,10 +675,6 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
             }
             engines.addView(button)
         }
-        view.findViewById<View>(R.id.regionTranslate).setOnClickListener {
-            sheet.dismiss()
-            translateScreen()
-        }
         view.findViewById<View>(R.id.regionShare).setOnClickListener {
             shareRegion(shot)
             sheet.dismiss()
