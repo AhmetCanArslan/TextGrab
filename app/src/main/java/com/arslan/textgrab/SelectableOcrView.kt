@@ -525,6 +525,7 @@ class SelectableOcrView @JvmOverloads constructor(
         }
 
         val r = result ?: return
+        val layer = canvas.saveLayerAlpha(null, (captureProgress * 255).toInt())
         drawCodes(canvas)
         val t = drawnTranslations
         val colors = overlayColors
@@ -533,6 +534,7 @@ class SelectableOcrView @JvmOverloads constructor(
             drawTranslations(canvas, r, t, colors, styles)
             if (selStart != -1) drawSelection(canvas, r)
         } else if (selStart == -1) drawHints(canvas, r) else drawSelection(canvas, r)
+        canvas.restoreToCount(layer)
     }
 
     private fun drawRegion(canvas: Canvas) {
