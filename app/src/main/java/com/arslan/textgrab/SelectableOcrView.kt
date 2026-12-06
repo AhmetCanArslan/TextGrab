@@ -1065,7 +1065,7 @@ class SelectableOcrView @JvmOverloads constructor(
                 if (!step.isFinite() || step <= 0f) return true
 
                 val target = (currentScale * step.coerceIn(MIN_SCALE_STEP, MAX_SCALE_STEP))
-                    .coerceIn(fitScale * MIN_ZOOM, fitScale * MAX_ZOOM)
+                    .coerceIn(fitScale, fitScale * MAX_ZOOM)
                 zoomTo(target, detector.focusX, detector.focusY)
                 return true
             }
@@ -1390,7 +1390,6 @@ class SelectableOcrView @JvmOverloads constructor(
 
         private const val ZOOM_EPSILON = 0.001f
 
-        private const val MIN_ZOOM = 0.8f
         private const val MAX_ZOOM = 12f
         private const val DOUBLE_TAP_ZOOM = 2.5f
         private const val ZOOM_ANIM_MS = 320L
