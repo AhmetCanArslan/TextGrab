@@ -5,7 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.annotation.SuppressLint
 import android.os.Bundle
+import android.view.MotionEvent
 import android.widget.Toast
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -76,6 +78,7 @@ class CameraActivity : AppCompatActivity() {
         else if (savedInstanceState == null) requestPermission.launch(Manifest.permission.CAMERA)
     }
 
+    @SuppressLint("ClickableViewAccessibility")
     private fun startCamera() {
         val controller = LifecycleCameraController(this).apply {
             setEnabledUseCases(CameraController.IMAGE_CAPTURE)
@@ -94,8 +97,31 @@ class CameraActivity : AppCompatActivity() {
             }
         }, ContextCompat.getMainExecutor(this))
         binding.preview.controller = controller
+        binding.preview.setOnTouchListener { _, e ->
+            if (e.actionMasked == MotionEvent.ACTION_UP) {
+                binding.focusRing.x = e.x - binding.focusRing.width / 2f
+                binding.focusRing.y = e.y - binding.focusRing.height / 2f
+            }
+            false
+        }
+        controller.tapToFocusState.observe(this) { state ->
+            if (state == CameraController.TAP_TO_FOCUS_STARTED) showFocus() else hideFocus()
+        }
         controller.bindToLifecycle(this)
         this.controller = controller
+    }
+
+    private fun showFocus() {
+        binding.focusRing.animate().cancel()
+        binding.focusRing.scaleX = 1.4f
+        binding.focusRing.scaleY = 1.4f
+        binding.focusRing.animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(0)
+            .setDuration(300).setInterpolator(SelectableOcrView.EMPHASIZED_DECELERATE).start()
+    }
+
+    private fun hideFocus() {
+        binding.focusRing.animate().alpha(0f).setStartDelay(500).setDuration(200)
+            .setInterpolator(SelectableOcrView.EMPHASIZED_ACCELERATE).start()
     }
 
     private fun takePhoto() {
