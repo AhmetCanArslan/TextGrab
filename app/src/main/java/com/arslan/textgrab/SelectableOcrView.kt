@@ -84,6 +84,9 @@ class SelectableOcrView @JvmOverloads constructor(
     private var pickColor = 0
     private var loupeAlpha = 0f
     private var loupeAnimator: ValueAnimator? = null
+    private var loupeSide = -1f
+    private var loupeBelow = false
+    private var loupeSideAnimator: ValueAnimator? = null
     private val loupeMatrix = Matrix()
     private val loupePath = Path()
     private val loupeBitmapPaint = Paint()
@@ -1260,8 +1263,9 @@ class SelectableOcrView @JvmOverloads constructor(
     private fun startPicking(x: Float, y: Float) {
         picking = true
         parent?.requestDisallowInterceptTouchEvent(true)
-        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         pickAt(x, y)
+        loupeSideAnimator?.cancel()
+        loupeSide = if (loupeBelow) 1f else -1f
         fadeLoupeTo(1f)
     }
 
@@ -1269,10 +1273,24 @@ class SelectableOcrView @JvmOverloads constructor(
         val bmp = bitmap ?: return
         val p = toBitmapSpace(x, y)
         val color = bmp.getPixel(p[0].toInt().coerceIn(0, bmp.width - 1), p[1].toInt().coerceIn(0, bmp.height - 1))
-        if (color != pickColor) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         pickColor = color
         pickX = x
         pickY = y
+        val reach = topInset + dp(LOUPE_RADIUS_DP) * 2 + dp(LOUPE_GAP_DP)
+        val below = if (loupeBelow) y < reach + dp(LOUPE_GAP_DP) else y < reach
+        if (below != loupeBelow) {
+            loupeBelow = below
+            loupeSideAnimator?.cancel()
+            loupeSideAnimator = ValueAnimator.ofFloat(loupeSide, if (below) 1f else -1f).apply {
+                duration = LOUPE_FLIP_MS
+                interpolator = EMPHASIZED_DECELERATE
+                addUpdateListener {
+                    loupeSide = it.animatedValue as Float
+                    invalidate()
+                }
+                start()
+            }
+        }
         invalidate()
     }
 
@@ -1294,9 +1312,8 @@ class SelectableOcrView @JvmOverloads constructor(
         val bmp = bitmap ?: return
         if (loupeAlpha <= 0f) return
         val r = dp(LOUPE_RADIUS_DP)
-        val gap = r + dp(40f)
         val cx = pickX.coerceIn(r, width - r)
-        val cy = if (pickY - gap - r >= 0f) pickY - gap else pickY + gap
+        val cy = pickY + (r + dp(LOUPE_GAP_DP)) * loupeSide
         val grow = 0.6f + 0.4f * loupeAlpha
         canvas.save()
         canvas.scale(grow, grow, pickX, pickY)
@@ -1315,10 +1332,10 @@ class SelectableOcrView @JvmOverloads constructor(
         loupeRing.strokeWidth = dp(1.5f)
         canvas.drawCircle(cx, cy, dp(5f), loupeRing)
         loupeRing.color = pickColor
-        loupeRing.strokeWidth = dp(8f)
+        loupeRing.strokeWidth = dp(5f)
         canvas.drawCircle(cx, cy, r, loupeRing)
         loupeOutline.strokeWidth = dp(1f)
-        canvas.drawCircle(cx, cy, r + dp(4f), loupeOutline)
+        canvas.drawCircle(cx, cy, r + dp(2f), loupeOutline)
         canvas.restore()
         canvas.restore()
     }
@@ -1412,8 +1429,10 @@ class SelectableOcrView @JvmOverloads constructor(
         private const val CAPTURE_FIT_FRACTION = 0.87f
         private const val PREVIEW_CORNER_RADIUS_DP = 24f
 
-        private const val LOUPE_RADIUS_DP = 56f
-        private const val LOUPE_ZOOM = 6f
+        private const val LOUPE_RADIUS_DP = 32f
+        private const val LOUPE_ZOOM = 4f
         private const val LOUPE_FADE_MS = 200L
+        private const val LOUPE_GAP_DP = 72f
+        private const val LOUPE_FLIP_MS = 450L
     }
 }
