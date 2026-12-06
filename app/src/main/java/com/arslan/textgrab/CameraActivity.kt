@@ -14,6 +14,9 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.core.content.ContextCompat
@@ -76,6 +79,12 @@ class CameraActivity : AppCompatActivity() {
     private fun startCamera() {
         val controller = LifecycleCameraController(this).apply {
             setEnabledUseCases(CameraController.IMAGE_CAPTURE)
+            val wide = ResolutionSelector.Builder()
+                .setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
+                .setResolutionStrategy(ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY)
+                .build()
+            previewResolutionSelector = wide
+            imageCaptureResolutionSelector = wide
         }
         controller.initializationFuture.addListener({
             runCatching {
