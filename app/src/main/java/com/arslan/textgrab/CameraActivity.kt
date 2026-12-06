@@ -24,6 +24,7 @@ import androidx.camera.view.LifecycleCameraController
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import com.arslan.textgrab.databinding.ActivityCameraBinding
@@ -36,6 +37,7 @@ class CameraActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityCameraBinding
     private var controller: LifecycleCameraController? = null
+    private val hideExposure = Runnable { fadeExposure(false) }
 
     private val requestPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -70,6 +72,12 @@ class CameraActivity : AppCompatActivity() {
             packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH)
         binding.btnTorch.addOnCheckedChangeListener { _, checked ->
             controller?.enableTorch(checked)
+        }
+
+        binding.exposure.addOnChangeListener { _, value, fromUser ->
+            if (fromUser) controller?.cameraControl?.setExposureCompensationIndex(value.toInt())
+            binding.exposure.removeCallbacks(hideExposure)
+            binding.exposure.postDelayed(hideExposure, 3000)
         }
 
         val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
@@ -117,11 +125,30 @@ class CameraActivity : AppCompatActivity() {
         binding.focusRing.scaleY = 1.4f
         binding.focusRing.animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(0)
             .setDuration(300).setInterpolator(SelectableOcrView.EMPHASIZED_DECELERATE).start()
+        val exposure = controller?.cameraInfo?.exposureState ?: return
+        if (!exposure.isExposureCompensationSupported) return
+        binding.exposure.valueFrom = exposure.exposureCompensationRange.lower.toFloat()
+        binding.exposure.valueTo = exposure.exposureCompensationRange.upper.toFloat()
+        binding.exposure.value = exposure.exposureCompensationIndex.toFloat()
+        fadeExposure(true)
+        binding.exposure.removeCallbacks(hideExposure)
+        binding.exposure.postDelayed(hideExposure, 3000)
     }
 
     private fun hideFocus() {
         binding.focusRing.animate().alpha(0f).setStartDelay(500).setDuration(200)
             .setInterpolator(SelectableOcrView.EMPHASIZED_ACCELERATE).start()
+    }
+
+    private fun fadeExposure(show: Boolean) {
+        if (show) binding.exposure.isInvisible = false
+        binding.exposure.animate().alpha(if (show) 1f else 0f).setDuration(200)
+            .setInterpolator(
+                if (show) SelectableOcrView.EMPHASIZED_DECELERATE
+                else SelectableOcrView.EMPHASIZED_ACCELERATE
+            )
+            .withEndAction { binding.exposure.isInvisible = !show }
+            .start()
     }
 
     private fun takePhoto() {

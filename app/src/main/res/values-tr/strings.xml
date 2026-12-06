@@ -12,6 +12,7 @@
     <string name="camera_torch">El feneri</string>
     <string name="camera_permission_denied">Fotoğraf çekmek için kamera izni gerekli</string>
     <string name="camera_failed">Fotoğraf çekilemedi</string>
+    <string name="camera_exposure">Pozlama</string>
 
     <string name="back">Geri</string>
     <string name="copy">Kopyala</string>

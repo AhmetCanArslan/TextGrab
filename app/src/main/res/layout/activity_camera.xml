@@ -44,6 +44,20 @@
             android:contentDescription="@string/camera_torch"
             app:icon="@drawable/ic_bolt" />
 
+        <com.google.android.material.slider.Slider
+            android:id="@+id/exposure"
+            android:layout_width="280dp"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="124dp"
+            android:alpha="0"
+            android:contentDescription="@string/camera_exposure"
+            android:stepSize="1"
+            android:valueFrom="0"
+            android:valueTo="1"
+            android:visibility="invisible"
+            app:labelBehavior="gone" />
+
         <View
             android:id="@+id/btnShutter"
             android:layout_width="76dp"
