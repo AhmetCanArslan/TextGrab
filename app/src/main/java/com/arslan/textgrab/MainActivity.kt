@@ -652,6 +652,34 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
             view.findViewById<View>(id).isVisible = text.isNotEmpty()
         }
         view.findViewById<TextView>(R.id.regionText).text = text
+        val searchApp = found.firstOrNull()?.first?.activityInfo?.let { android.content.ComponentName(it.packageName, it.name) }
+        lifecycleScope.launch {
+            val cutouts = withContext(Dispatchers.Default) {
+                runCatching { SubjectCutter.cut(this@MainActivity, shot) }
+                    .onFailure { android.util.Log.w("TextGrab", "Subject cut failed", it) }
+                    .getOrDefault(emptyList())
+            }
+            if (cutouts.isEmpty() || !sheet.isShowing) return@launch
+            binding.ocrView.highlightObjects(cutouts.map { (cut, at) ->
+                cut to android.graphics.Point(region.left + at.x, region.top + at.y)
+            })
+            var bar: android.widget.PopupWindow? = null
+            sheet.setOnDismissListener {
+                bar?.dismiss()
+                binding.ocrView.releaseRegion()
+                slideTopBar(visible = true)
+            }
+            sheet.findViewById<View>(com.google.android.material.R.id.touch_outside)?.setOnTouchListener { _, e ->
+                val at = IntArray(2).also { binding.ocrView.getLocationOnScreen(it) }
+                val index = binding.ocrView.objectAt(e.rawX - at[0], e.rawY - at[1])
+                if (index < 0) return@setOnTouchListener false
+                if (e.actionMasked != MotionEvent.ACTION_UP) return@setOnTouchListener true
+                bar?.dismiss()
+                binding.ocrView.selectObject(index)
+                bar = showObjectBar(sheet, cutouts[index].first, searchApp, binding.ocrView.objectBounds(index).apply { offset(at[0].toFloat(), at[1].toFloat()) })
+                true
+            }
+        }
         view.findViewById<View>(R.id.regionCopy).setOnClickListener {
             lifecycleScope.launch {
                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
@@ -715,6 +743,39 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
             slideTopBar(visible = true)
         }
         sheet.show()
+    }
+
+    private fun showObjectBar(sheet: BottomSheetDialog, cut: Bitmap, searchApp: android.content.ComponentName?, bounds: RectF): android.widget.PopupWindow {
+        val content = layoutInflater.inflate(R.layout.popup_object, null)
+        val popup = android.widget.PopupWindow(content, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        val above = bounds.top - content.measuredHeight
+        val y = if (above > binding.root.rootWindowInsets.stableInsetTop) above else bounds.bottom
+        val x = (bounds.centerX() - content.measuredWidth / 2f).coerceIn(0f, (binding.root.width - content.measuredWidth).toFloat())
+        val bar = content.findViewById<View>(R.id.objectBar)
+        bar.alpha = 0f
+        bar.scaleX = 0.8f
+        bar.scaleY = 0.8f
+        bar.pivotY = if (y == above) content.measuredHeight.toFloat() else 0f
+        bar.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(SPRING_MS).setInterpolator(SelectableOcrView.EMPHASIZED_DECELERATE)
+        val act = { action: () -> Unit ->
+            View.OnClickListener {
+                action()
+                sheet.dismiss()
+            }
+        }
+        content.findViewById<View>(R.id.objectCopy).setOnClickListener(act {
+            lifecycleScope.launch {
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newUri(contentResolver, getString(R.string.app_name), shotUri(cut)))
+                if (Build.VERSION.SDK_INT < 33) Snackbar.make(binding.root, R.string.copied, Snackbar.LENGTH_SHORT).show()
+            }
+        })
+        content.findViewById<View>(R.id.objectSearch).setOnClickListener(act { shareRegion(cut, searchApp) })
+        content.findViewById<View>(R.id.objectShare).setOnClickListener(act { shareRegion(cut) })
+        content.findViewById<View>(R.id.objectSave).setOnClickListener(act { saveRegion(cut) })
+        popup.showAtLocation(sheet.window!!.decorView, android.view.Gravity.NO_GRAVITY, x.toInt(), y.toInt())
+        return popup
     }
 
     private fun springScale(view: View, scale: Float, easing: android.animation.TimeInterpolator) {
