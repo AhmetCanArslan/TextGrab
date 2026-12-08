@@ -12,8 +12,8 @@ android {
         applicationId = "com.arslan.textgrab"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "3.2"
+        versionCode = 7
+        versionName = "3.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
