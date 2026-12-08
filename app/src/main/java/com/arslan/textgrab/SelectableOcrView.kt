@@ -6,11 +6,13 @@ import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Point
 import android.graphics.Rect
 import android.graphics.RectF
 import android.text.Layout
@@ -58,6 +60,31 @@ class SelectableOcrView @JvmOverloads constructor(
     private val heldRect = Path()
     private val heldBounds = RectF()
     private var heldAlpha = 0f
+    private class HeldObject(
+        val cutout: Bitmap, val at: Point,
+        val shadow: Bitmap, val shadowAt: Point,
+        val rim: Bitmap, val rimAt: Point,
+        val halo: Bitmap, val haloAt: Point,
+        val center: android.graphics.PointF,
+    )
+    private var objects = emptyList<HeldObject>()
+    private var objectLift = 0f
+    private val objectGlow = ValueAnimator.ofFloat(0f, 1f).apply {
+        duration = OBJECT_LIFT_MS
+        repeatCount = ValueAnimator.INFINITE
+        interpolator = android.view.animation.LinearInterpolator()
+        addUpdateListener {
+            objectLift = it.animatedValue as Float
+            invalidate()
+        }
+    }
+    private val objectPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val objectShadow = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val objectRim = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val rimColors = intArrayOf(Color.TRANSPARENT, Color.WHITE, Color.WHITE, Color.TRANSPARENT)
+    private val rimStops = floatArrayOf(0f, 0.45f, 0.8f, 1f)
+    private var selectedObject = -1
+    private var selectFade = 0f
     private var matrixAnimator: ValueAnimator? = null
     private var finishAnimator: ValueAnimator? = null
 
@@ -538,6 +565,7 @@ class SelectableOcrView @JvmOverloads constructor(
         }
 
         if (heldAlpha > 0f) drawHeld(canvas)
+        if (heldAlpha > 0f && objects.isNotEmpty()) drawObjects(canvas)
 
         if (regionDrawing) {
             drawRegion(canvas)
@@ -633,6 +661,7 @@ class SelectableOcrView @JvmOverloads constructor(
         regionClosed.set(regionPath)
         regionClosed.close()
         heldBounds.set(region)
+        objects = emptyList()
         performHapticFeedback(
             if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.CONTEXT_CLICK
         )
@@ -689,7 +718,121 @@ class SelectableOcrView @JvmOverloads constructor(
         animateMatrixTo(target)
     }
 
+    fun highlightObjects(cutouts: List<Pair<Bitmap, Point>>) {
+        val shadowBlur = Paint().apply { maskFilter = BlurMaskFilter(dp(OBJECT_SHADOW_DP) / currentScale, BlurMaskFilter.Blur.NORMAL) }
+        val rimBlur = Paint().apply { maskFilter = BlurMaskFilter(dp(OBJECT_RIM_DP) / currentScale, BlurMaskFilter.Blur.OUTER) }
+        val haloBlur = Paint().apply { maskFilter = BlurMaskFilter(dp(OBJECT_HALO_DP) / currentScale, BlurMaskFilter.Blur.OUTER) }
+        objects = cutouts.map { (cutout, at) ->
+            val shadowOffset = IntArray(2)
+            val rimOffset = IntArray(2)
+            val haloOffset = IntArray(2)
+            HeldObject(
+                cutout, at,
+                cutout.extractAlpha(shadowBlur, shadowOffset), Point(at.x + shadowOffset[0], at.y + shadowOffset[1]),
+                cutout.extractAlpha(rimBlur, rimOffset), Point(at.x + rimOffset[0], at.y + rimOffset[1]),
+                cutout.extractAlpha(haloBlur, haloOffset), Point(at.x + haloOffset[0], at.y + haloOffset[1]),
+                massCenter(cutout).apply { offset(at.x.toFloat(), at.y.toFloat()) },
+            )
+        }
+        selectedObject = -1
+        selectFade = 0f
+        objectLift = 0f
+        objectGlow.start()
+        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+    }
+
+    private fun massCenter(cutout: Bitmap): android.graphics.PointF {
+        val w = cutout.width
+        val pixels = IntArray(w * cutout.height).also { cutout.getPixels(it, 0, w, 0, 0, w, cutout.height) }
+        var sum = 0f
+        var x = 0f
+        var y = 0f
+        pixels.forEachIndexed { i, p ->
+            val a = Color.alpha(p).toFloat()
+            sum += a
+            x += a * (i % w)
+            y += a * (i / w)
+        }
+        return android.graphics.PointF(x / sum, y / sum)
+    }
+
+    fun objectAt(x: Float, y: Float): Int {
+        val p = floatArrayOf(x, y).also { inverseMatrix.mapPoints(it) }
+        return objects.indexOfFirst { o ->
+            val px = p[0].toInt() - o.at.x
+            val py = p[1].toInt() - o.at.y
+            px in 0 until o.cutout.width && py in 0 until o.cutout.height && Color.alpha(o.cutout.getPixel(px, py)) > OBJECT_HIT_ALPHA
+        }
+    }
+
+    fun objectBounds(index: Int): RectF {
+        val o = objects[index]
+        return RectF(o.at.x.toFloat(), o.at.y.toFloat(), (o.at.x + o.cutout.width).toFloat(), (o.at.y + o.cutout.height).toFloat())
+            .also { imageMatrix.mapRect(it) }
+    }
+
+    fun selectObject(index: Int) {
+        selectedObject = index
+        animateObjects(OBJECT_LIFT_MS) { selectFade = it }
+        performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+    }
+
+    private fun animateObjects(ms: Long, apply: (Float) -> Unit) {
+        ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = ms
+            interpolator = EMPHASIZED_DECELERATE
+            addUpdateListener {
+                apply(it.animatedValue as Float)
+                invalidate()
+            }
+            start()
+        }
+    }
+
+    private fun drawObjects(canvas: Canvas) {
+        val picked = objects.getOrNull(selectedObject)
+        if (picked != null) {
+            regionDimPaint.alpha = (OBJECT_DIM_ALPHA * selectFade * heldAlpha).toInt()
+            canvas.drawPaint(regionDimPaint)
+            regionDimPaint.alpha = REGION_DIM_ALPHA
+        }
+        canvas.save()
+        canvas.concat(imageMatrix)
+        objects.forEach { o ->
+            if (o === picked) drawLifted(canvas, o, selectFade) else if (picked == null) drawGlow(canvas, o, objectLift)
+        }
+        canvas.restore()
+    }
+
+    private fun drawLifted(canvas: Canvas, o: HeldObject, f: Float) {
+        val rise = EMPHASIZED_DECELERATE.getInterpolation(f)
+        val scale = 1f + OBJECT_LIFT * rise
+        canvas.save()
+        canvas.scale(scale, scale, o.center.x, o.center.y)
+        objectShadow.alpha = (OBJECT_SHADOW_ALPHA * rise * heldAlpha).toInt()
+        canvas.drawBitmap(o.shadow, o.shadowAt.x.toFloat(), o.shadowAt.y + dp(OBJECT_SHADOW_DROP_DP) * rise / currentScale, objectShadow)
+        objectPaint.alpha = (255 * heldAlpha).toInt()
+        canvas.drawBitmap(o.cutout, o.at.x.toFloat(), o.at.y.toFloat(), objectPaint)
+        drawGlow(canvas, o, objectLift)
+        canvas.restore()
+    }
+
+    private fun drawGlow(canvas: Canvas, o: HeldObject, f: Float) {
+        if (f >= 1f) return
+        val fade = min(1f, f / OBJECT_GLOW_IN) * min(1f, (1f - f) / OBJECT_GLOW_OUT) * heldAlpha
+        objectRim.shader = null
+        objectRim.color = Color.WHITE
+        objectRim.alpha = (OBJECT_HALO_ALPHA * fade).toInt()
+        canvas.drawBitmap(o.halo, o.haloAt.x.toFloat(), o.haloAt.y.toFloat(), objectRim)
+        sweepMatrix.setRotate(OBJECT_RIM_START + 360f * EMPHASIZED_DECELERATE.getInterpolation(f), o.center.x, o.center.y)
+        objectRim.shader = android.graphics.SweepGradient(o.center.x, o.center.y, rimColors, rimStops).also { it.setLocalMatrix(sweepMatrix) }
+        objectRim.alpha = (255 * fade).toInt()
+        canvas.drawBitmap(o.halo, o.haloAt.x.toFloat(), o.haloAt.y.toFloat(), objectRim)
+        canvas.drawBitmap(o.rim, o.rimAt.x.toFloat(), o.rimAt.y.toFloat(), objectRim)
+    }
+
     fun releaseRegion() {
+        objectGlow.cancel()
         val from = Matrix(imageMatrix)
         resetFit()
         val rest = Matrix(imageMatrix)
@@ -728,9 +871,11 @@ class SelectableOcrView @JvmOverloads constructor(
     }
 
     private fun dropHeld() {
+        objectGlow.cancel()
         matrixAnimator?.cancel()
         heldAlpha = 0f
         heldBounds.setEmpty()
+        objects = emptyList()
     }
 
     private fun heldRectPath(): Path {
@@ -1402,6 +1547,19 @@ class SelectableOcrView @JvmOverloads constructor(
             0xFFFBBC05.toInt(), 0xFF34A853.toInt(), 0xFF4285F4.toInt(),
         )
         private val REGION_GLOW = listOf(22f to 35, 12f to 80, 6f to 170, 3f to 255)
+        private const val OBJECT_LIFT_MS = 1400L
+        private const val OBJECT_GLOW_IN = 0.2f
+        private const val OBJECT_GLOW_OUT = 0.35f
+        private const val OBJECT_HALO_ALPHA = 150
+        private const val OBJECT_LIFT = 0.025f
+        private const val OBJECT_DIM_ALPHA = 90
+        private const val OBJECT_SHADOW_DP = 10f
+        private const val OBJECT_SHADOW_DROP_DP = 6f
+        private const val OBJECT_SHADOW_ALPHA = 150
+        private const val OBJECT_RIM_DP = 2f
+        private const val OBJECT_HALO_DP = 8f
+        private const val OBJECT_RIM_START = -90f
+        private const val OBJECT_HIT_ALPHA = 64
 
         const val CAPTURE_TRANSITION_MS = 420f
 
