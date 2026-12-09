@@ -706,15 +706,16 @@ class SelectableOcrView @JvmOverloads constructor(
         invalidate()
     }
 
-    fun focusRegion(visibleBottom: Float) {
+    fun focusRegion(visible: RectF) {
         val b = heldBounds
-        val availW = width.toFloat()
-        val availH = visibleBottom - topInset
-        if (b.isEmpty || availH <= 0f) return
+        val top = max(visible.top, topInset)
+        val availW = visible.width()
+        val availH = visible.bottom - top
+        if (b.isEmpty || availW <= 0f || availH <= 0f) return
         val scale = min(min(availW / b.width(), availH / b.height()) * REGION_FOCUS_FILL, fitScale * MAX_ZOOM)
         val target = Matrix()
         target.setScale(scale, scale)
-        target.postTranslate(availW / 2f - b.centerX() * scale, topInset + availH / 2f - b.centerY() * scale)
+        target.postTranslate(visible.centerX() - b.centerX() * scale, top + availH / 2f - b.centerY() * scale)
         animateMatrixTo(target)
     }
 

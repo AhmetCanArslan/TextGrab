@@ -26,6 +26,9 @@ import android.os.Bundle
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import androidx.core.view.updateLayoutParams
+import android.view.Gravity
+import android.content.res.Configuration
 import android.view.animation.OvershootInterpolator
 import android.widget.TextView
 import androidx.activity.addCallback
@@ -728,12 +731,31 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         sheet.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
         slideAwayOnBack(sheet)
         sheet.window?.setDimAmount(0f)
+        val fullWidth = sheet.behavior.maxWidth
+        val placeSheet = View.OnLayoutChangeListener { root, _, _, _, _, _, _, _, _ ->
+            val panel = sheet.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet) ?: return@OnLayoutChangeListener
+            bar?.dismiss()
+            val side = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            sheet.behavior.maxWidth = if (side) root.width / 2 else fullWidth
+            panel.updateLayoutParams<androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams> {
+                gravity = if (side) Gravity.END else Gravity.CENTER_HORIZONTAL
+            }
+            panel.post {
+                val visible = when {
+                    !side -> RectF(0f, 0f, root.width.toFloat(), (root.height - panel.height).toFloat())
+                    panel.left > root.width - panel.right -> RectF(0f, 0f, panel.left.toFloat(), root.height.toFloat())
+                    else -> RectF(panel.right.toFloat(), 0f, root.width.toFloat(), root.height.toFloat())
+                }
+                binding.ocrView.focusRegion(visible)
+            }
+        }
         sheet.setOnShowListener {
-            val panel = sheet.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
-            panel?.doOnLayout { binding.ocrView.focusRegion((binding.root.height - it.height).toFloat()) }
+            binding.root.addOnLayoutChangeListener(placeSheet)
+            binding.root.requestLayout()
         }
         slideTopBar(visible = false)
         sheet.setOnDismissListener {
+            binding.root.removeOnLayoutChangeListener(placeSheet)
             bar?.dismiss()
             binding.ocrView.releaseRegion()
             slideTopBar(visible = true)
