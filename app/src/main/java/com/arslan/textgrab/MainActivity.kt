@@ -28,6 +28,7 @@ import android.view.MotionEvent
 import android.view.View
 import androidx.core.view.updateLayoutParams
 import android.view.Gravity
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.view.animation.OvershootInterpolator
 import android.widget.TextView
@@ -374,6 +375,9 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
             captureRequested -> {
                 val captured = CaptureHolder.take()
                 if (captured != null) {
+                    if (this is CaptureViewerActivity && captured.bitmap.width > captured.bitmap.height) {
+                        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    }
                     launchedWithImage = true
                     openCapture(captured)
                 } else if (this is CaptureViewerActivity) finish() else showHome()
