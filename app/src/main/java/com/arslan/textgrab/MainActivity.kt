@@ -240,6 +240,36 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
             startActivity(Intent(this, TranslationEnginesActivity::class.java))
         }
 
+        val updatePrefs = getSharedPreferences(UpdateChecker.PREFS, MODE_PRIVATE)
+        binding.switchAutoUpdate.isChecked = updatePrefs.getBoolean(UpdateChecker.KEY_AUTO_CHECK, false)
+        binding.rowAutoUpdate.setOnClickListener {
+            binding.switchAutoUpdate.toggle()
+            updatePrefs.edit().putBoolean(UpdateChecker.KEY_AUTO_CHECK, binding.switchAutoUpdate.isChecked).apply()
+        }
+        if (savedInstanceState == null && this !is CaptureViewerActivity && binding.switchAutoUpdate.isChecked) {
+            lifecycleScope.launch {
+                val release = withContext(Dispatchers.IO) { runCatching { UpdateChecker.fetchLatest() }.getOrNull() }
+                if (release != null && UpdateChecker.shouldOffer(this@MainActivity, release)) {
+                    UpdateChecker.showDialog(this@MainActivity, release)
+                }
+            }
+        }
+
+        binding.rowCheckUpdate.setOnClickListener { row ->
+            row.isEnabled = false
+            binding.updateProgress.show()
+            lifecycleScope.launch {
+                val release = withContext(Dispatchers.IO) { runCatching { UpdateChecker.fetchLatest() }.getOrNull() }
+                binding.updateProgress.hide()
+                row.isEnabled = true
+                when {
+                    release == null -> Snackbar.make(binding.root, R.string.update_check_failed, Snackbar.LENGTH_SHORT).show()
+                    UpdateChecker.isNewer(release.tag, BuildConfig.VERSION_NAME) -> UpdateChecker.showDialog(this@MainActivity, release)
+                    else -> Snackbar.make(binding.root, R.string.update_up_to_date, Snackbar.LENGTH_SHORT).show()
+                }
+            }
+        }
+
         binding.rowDonate.setOnClickListener {
             runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.buymeacoffee_url)))) }
         }

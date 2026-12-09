@@ -3,7 +3,7 @@
     <string name="intent_extract_text">Metni çıkar</string>
     <string name="tile_label">OCR ekran görüntüsü</string>
 
-    <string name="home_subtitle">Tanıma ve çeviri bu cihazda çalışır; Google servisleri gerekmez. İnternet yalnızca dil paketlerini indirmek için kullanılır.</string>
+    <string name="home_subtitle">Metin tanıma bu cihazda çalışır ve Google servisleri gerekmez. Bulut motoru seçmediğiniz sürece çeviri de cihazda yapılır. İnternet yalnızca dil paketleri, bulut motorları ve güncelleme denetimi için kullanılır.</string>
     <string name="home_hint">Herhangi bir görseli TextGrab ile paylaşın veya \"OCR ekran görüntüsü\" kutucuğunu hızlı ayarlara ekleyin: kutucuğa dokunun, metni seçin.</string>
     <string name="pick_image">Görsel seç</string>
     <string name="camera">Kamera</string>
@@ -118,4 +118,12 @@
     <string name="donate_summary">TextGrab\'ın ücretsiz ve reklamsız kalmasına destek ol</string>
     <string name="color_tap_to_copy">Kopyalamak için dokun</string>
     <string name="color_pick">Renk seç</string>
+    <string name="auto_check_updates">Güncellemeleri otomatik denetle</string>
+    <string name="update_available_title">Güncelleme mevcut</string>
+    <string name="update_available_message">%1$s sürümü GitHub\'da mevcut.</string>
+    <string name="update_download">İndir</string>
+    <string name="update_skip_version">Bu sürümü atla</string>
+    <string name="update_check">Güncellemeleri denetle</string>
+    <string name="update_up_to_date">Uygulama güncel</string>
+    <string name="update_check_failed">Güncellemeler denetlenemedi</string>
 </resources>

@@ -343,9 +343,64 @@
                 android:text="@string/section_support" />
 
             <com.google.android.material.listitem.ListItemCardView
+                android:id="@+id/rowAutoUpdate"
+                style="@style/ListItemCard"
+                app:shapeAppearance="@style/ShapeAppearance.Material3.ListItem.First">
+
+                <LinearLayout style="@style/ListItemRow">
+
+                    <ImageView
+                        style="@style/ListItemLeadingIcon"
+                        android:src="@drawable/ic_download" />
+
+                    <LinearLayout style="@style/ListItemTextGroup">
+
+                        <TextView
+                            style="@style/ListItemLabel"
+                            android:text="@string/auto_check_updates" />
+                    </LinearLayout>
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switchAutoUpdate"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:clickable="false"
+                        android:focusable="false" />
+                </LinearLayout>
+            </com.google.android.material.listitem.ListItemCardView>
+
+            <com.google.android.material.listitem.ListItemCardView
+                android:id="@+id/rowCheckUpdate"
+                style="@style/ListItemCard"
+                app:shapeAppearance="@style/ShapeAppearance.Material3.ListItem.Middle">
+
+                <LinearLayout style="@style/ListItemRow">
+
+                    <ImageView
+                        style="@style/ListItemLeadingIcon"
+                        android:src="@drawable/ic_info" />
+
+                    <LinearLayout style="@style/ListItemTextGroup">
+
+                        <TextView
+                            style="@style/ListItemLabel"
+                            android:text="@string/update_check" />
+                    </LinearLayout>
+
+                    <com.google.android.material.progressindicator.CircularProgressIndicator
+                        android:id="@+id/updateProgress"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:indeterminate="true"
+                        android:visibility="gone"
+                        app:indicatorSize="20dp" />
+                </LinearLayout>
+            </com.google.android.material.listitem.ListItemCardView>
+
+            <com.google.android.material.listitem.ListItemCardView
                 android:id="@+id/rowDonate"
                 style="@style/ListItemCard"
-                app:shapeAppearance="@style/ShapeAppearance.Material3.ListItem.Single">
+                app:shapeAppearance="@style/ShapeAppearance.Material3.ListItem.Last">
 
                 <LinearLayout style="@style/ListItemRow">
 

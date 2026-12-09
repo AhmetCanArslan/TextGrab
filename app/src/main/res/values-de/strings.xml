@@ -3,7 +3,7 @@
     <string name="intent_extract_text">Text erkennen</string>
     <string name="tile_label">OCR Screenshot</string>
 
-    <string name="home_subtitle">Erkennung und Übersetzung laufen lokal auf dem Gerät — ohne Google-Dienste. Internet wird nur zum Laden der Sprachpakete genutzt.</string>
+    <string name="home_subtitle">Die Texterkennung läuft auf diesem Gerät und braucht keine Google-Dienste. Auch die Übersetzung läuft lokal, außer du wählst eine Cloud-Engine. Internet wird nur für Sprachpakete, Cloud-Engines und die Update-Suche genutzt.</string>
     <string name="home_hint">Teile ein beliebiges Bild mit TextGrab oder füge die Kachel „OCR Screenshot" zu den Schnelleinstellungen hinzu: Kachel antippen, Text markieren.</string>
     <string name="pick_image">Bild auswählen</string>
     <string name="camera">Kamera</string>
@@ -117,4 +117,12 @@
     <string name="engine_key_help_openai">Funktioniert mit jedem Dienst, der die /chat/completions-API von OpenAI spricht. Tippe auf eine Vorlage oder gib eigenen Endpunkt und Modellnamen ein. Ein Server auf diesem Gerät (Ollama, LM Studio) braucht keinen Schlüssel.</string>
     <string name="engine_key_help_anthropic">Erstelle einen Schlüssel unter console.anthropic.com. Ein kleines, schnelles Modell reicht für Übersetzungen völlig.</string>
     <string name="engine_row_summary_cloud">%1$s · dein API-Schlüssel</string>
+    <string name="auto_check_updates">Automatisch nach Updates suchen</string>
+    <string name="update_available_title">Update verfügbar</string>
+    <string name="update_available_message">Version %1$s ist auf GitHub verfügbar.</string>
+    <string name="update_download">Herunterladen</string>
+    <string name="update_skip_version">Diese Version überspringen</string>
+    <string name="update_check">Nach Updates suchen</string>
+    <string name="update_up_to_date">Du bist auf dem neuesten Stand</string>
+    <string name="update_check_failed">Update-Suche fehlgeschlagen</string>
 </resources>
