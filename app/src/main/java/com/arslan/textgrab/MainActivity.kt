@@ -659,7 +659,6 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
             view.findViewById<View>(id).isVisible = text.isNotEmpty()
         }
         view.findViewById<TextView>(R.id.regionText).text = text
-        val searchApp = found.firstOrNull()?.first?.activityInfo?.let { android.content.ComponentName(it.packageName, it.name) }
         var bar: android.widget.PopupWindow? = null
         lifecycleScope.launch {
             val cutouts = withContext(Dispatchers.Default) {
@@ -678,7 +677,7 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
                 if (e.actionMasked != MotionEvent.ACTION_UP) return@setOnTouchListener true
                 bar?.dismiss()
                 binding.ocrView.selectObject(index)
-                bar = showObjectBar(sheet, cutouts[index].first, searchApp, binding.ocrView.objectBounds(index).apply { offset(at[0].toFloat(), at[1].toFloat()) })
+                bar = showObjectBar(sheet, cutouts[index].first, found, binding.ocrView.objectBounds(index).apply { offset(at[0].toFloat(), at[1].toFloat()) })
                 true
             }
         }
@@ -767,10 +766,24 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         sheet.show()
     }
 
-    private fun showObjectBar(sheet: BottomSheetDialog, cut: Bitmap, searchApp: android.content.ComponentName?, bounds: RectF): android.widget.PopupWindow {
+    private fun showObjectBar(sheet: BottomSheetDialog, cut: Bitmap, found: List<Triple<android.content.pm.ResolveInfo, CharSequence, android.graphics.drawable.Drawable>>, bounds: RectF): android.widget.PopupWindow {
         val content = layoutInflater.inflate(R.layout.popup_object, null)
+        val engines = content.findViewById<android.view.ViewGroup>(R.id.objectEngines)
+        for (app in found.ifEmpty { listOf(null) }) {
+            val button = layoutInflater.inflate(R.layout.item_object_search, engines, false) as com.google.android.material.button.MaterialButton
+            if (app != null) {
+                button.icon = app.third.constantState?.newDrawable(resources) ?: app.third
+                button.iconTint = null
+                button.contentDescription = getString(R.string.region_search_image, app.second)
+            }
+            button.setOnClickListener {
+                shareRegion(cut, app?.first?.activityInfo?.let { android.content.ComponentName(it.packageName, it.name) })
+                sheet.dismiss()
+            }
+            engines.addView(button)
+        }
         val popup = android.widget.PopupWindow(content, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
-        content.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        content.measure(View.MeasureSpec.makeMeasureSpec(binding.root.width, View.MeasureSpec.AT_MOST), View.MeasureSpec.UNSPECIFIED)
         val above = bounds.top - content.measuredHeight
         val y = if (above > binding.root.rootWindowInsets.stableInsetTop) above else bounds.bottom
         val x = (bounds.centerX() - content.measuredWidth / 2f).coerceIn(0f, (binding.root.width - content.measuredWidth).toFloat())
@@ -793,7 +806,21 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
                 if (Build.VERSION.SDK_INT < 33) Snackbar.make(binding.root, R.string.copied, Snackbar.LENGTH_SHORT).show()
             }
         })
-        content.findViewById<View>(R.id.objectSearch).setOnClickListener(act { shareRegion(cut, searchApp) })
+        content.findViewById<View>(R.id.objectSearch).setOnClickListener {
+            val searchBar = content.findViewById<View>(R.id.objectSearchBar)
+            if (searchBar.isVisible) return@setOnClickListener
+            searchBar.isVisible = true
+            content.measure(View.MeasureSpec.makeMeasureSpec(binding.root.width, View.MeasureSpec.AT_MOST), View.MeasureSpec.UNSPECIFIED)
+            val newY = if (y == above) bounds.top - content.measuredHeight else y
+            val newX = (bounds.centerX() - content.measuredWidth / 2f).coerceIn(0f, (binding.root.width - content.measuredWidth).toFloat())
+            popup.update(newX.toInt(), newY.toInt(), content.measuredWidth, content.measuredHeight)
+            searchBar.alpha = 0f
+            searchBar.translationY = -searchBar.measuredHeight / 2f
+            searchBar.scaleX = 0.8f
+            searchBar.scaleY = 0.8f
+            searchBar.pivotY = 0f
+            searchBar.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f).setDuration(SPRING_MS).setInterpolator(SelectableOcrView.EMPHASIZED_DECELERATE)
+        }
         content.findViewById<View>(R.id.objectShare).setOnClickListener(act { shareRegion(cut) })
         content.findViewById<View>(R.id.objectSave).setOnClickListener(act { saveRegion(cut) })
         popup.showAtLocation(sheet.window!!.decorView, android.view.Gravity.NO_GRAVITY, x.toInt(), y.toInt())
