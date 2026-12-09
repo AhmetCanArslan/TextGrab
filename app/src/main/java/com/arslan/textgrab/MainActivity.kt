@@ -202,7 +202,14 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         OcrEngine.warmUp()
 
         binding.btnAccessibility.setOnClickListener {
-            runCatching { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.a11y_disclosure_title)
+                .setMessage(R.string.a11y_disclosure_body)
+                .setNegativeButton(R.string.a11y_decline, null)
+                .setPositiveButton(R.string.a11y_accept) { _, _ ->
+                    runCatching { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                }
+                .show()
         }
 
         binding.btnSetAssistant.setOnClickListener {

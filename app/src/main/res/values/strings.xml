@@ -98,6 +98,10 @@
     <string name="a11y_setup_summary">Enable TextGrab under accessibility so the tile can capture the screen</string>
     <string name="a11y_label">TextGrab screen capture</string>
     <string name="a11y_description">Takes a screenshot when you tap the tile or use the assistant gesture, and keeps TextGrab running so captures open instantly. It receives no accessibility events, does not read window content and does not observe your input.</string>
+    <string name="a11y_disclosure_title">Accessibility service use</string>
+    <string name="a11y_disclosure_body">TextGrab uses the Android Accessibility Service API. If you accept and turn the service on, TextGrab will:\n\n• Take a screenshot only when you tap the tile or use the assistant gesture.\n• Stay running so captures open instantly.\n\nTextGrab receives no accessibility events, does not read screen content and does not observe what you type. Nothing is collected, sent off your device or shared with anyone.\n\nAccept to continue to the system settings, where you turn the service on yourself. Decline to leave it off.</string>
+    <string name="a11y_accept">Accept</string>
+    <string name="a11y_decline">Decline</string>
     <string name="a11y_not_ready">Screen capture is off. Open TextGrab to turn it on</string>
     <string name="projection_channel">Screen capture</string>
     <string name="projection_active">Screen capture is ready</string>

@@ -97,6 +97,10 @@
     <string name="a11y_setup_summary">Kutucuğun ekranı yakalayabilmesi için erişilebilirlik ayarlarında TextGrab\'ı etkinleştirin</string>
     <string name="a11y_label">TextGrab ekran yakalama</string>
     <string name="a11y_description">Kutucuğa dokunduğunuzda veya asistan hareketini kullandığınızda ekran görüntüsü alır ve yakalamaların anında açılması için TextGrab\'ı çalışır durumda tutar. Erişilebilirlik olayı almaz, pencere içeriğini okumaz ve girdilerinizi izlemez.</string>
+    <string name="a11y_disclosure_title">Erişilebilirlik hizmeti kullanımı</string>
+    <string name="a11y_disclosure_body">TextGrab, Android Erişilebilirlik Hizmeti API\'sini kullanır. Kabul edip hizmeti açarsan TextGrab:\n\n• Yalnızca kutucuğa dokunduğunda veya asistan hareketini kullandığında ekran görüntüsü alır.\n• Çekimlerin anında açılması için çalışır durumda kalır.\n\nTextGrab erişilebilirlik olayı almaz, ekran içeriğini okumaz ve yazdıklarını izlemez. Hiçbir şey toplanmaz, cihazından dışarı gönderilmez veya kimseyle paylaşılmaz.\n\nKabul edersen hizmeti kendin açacağın sistem ayarlarına geçersin. Reddedersen hizmet kapalı kalır.</string>
+    <string name="a11y_accept">Kabul et</string>
+    <string name="a11y_decline">Reddet</string>
     <string name="a11y_not_ready">Ekran yakalama kapalı. Açmak için TextGrab\'ı açın</string>
     <string name="projection_channel">Ekran yakalama</string>
     <string name="projection_active">Ekran yakalama hazır</string>
