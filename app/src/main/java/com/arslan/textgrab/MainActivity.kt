@@ -653,6 +653,7 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         }
         view.findViewById<TextView>(R.id.regionText).text = text
         val searchApp = found.firstOrNull()?.first?.activityInfo?.let { android.content.ComponentName(it.packageName, it.name) }
+        var bar: android.widget.PopupWindow? = null
         lifecycleScope.launch {
             val cutouts = withContext(Dispatchers.Default) {
                 runCatching { SubjectCutter.cut(this@MainActivity, shot) }
@@ -663,12 +664,6 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
             binding.ocrView.highlightObjects(cutouts.map { (cut, at) ->
                 cut to android.graphics.Point(region.left + at.x, region.top + at.y)
             })
-            var bar: android.widget.PopupWindow? = null
-            sheet.setOnDismissListener {
-                bar?.dismiss()
-                binding.ocrView.releaseRegion()
-                slideTopBar(visible = true)
-            }
             sheet.findViewById<View>(com.google.android.material.R.id.touch_outside)?.setOnTouchListener { _, e ->
                 val at = IntArray(2).also { binding.ocrView.getLocationOnScreen(it) }
                 val index = binding.ocrView.objectAt(e.rawX - at[0], e.rawY - at[1])
@@ -739,6 +734,7 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         }
         slideTopBar(visible = false)
         sheet.setOnDismissListener {
+            bar?.dismiss()
             binding.ocrView.releaseRegion()
             slideTopBar(visible = true)
         }
