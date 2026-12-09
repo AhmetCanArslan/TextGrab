@@ -708,9 +708,9 @@ class SelectableOcrView @JvmOverloads constructor(
 
     fun focusRegion(visibleBottom: Float) {
         val b = heldBounds
-        if (b.isEmpty) return
         val availW = width.toFloat()
         val availH = visibleBottom - topInset
+        if (b.isEmpty || availH <= 0f) return
         val scale = min(min(availW / b.width(), availH / b.height()) * REGION_FOCUS_FILL, fitScale * MAX_ZOOM)
         val target = Matrix()
         target.setScale(scale, scale)
