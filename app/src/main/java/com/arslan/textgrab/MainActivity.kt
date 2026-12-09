@@ -667,8 +667,11 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         }
         view.findViewById<TextView>(R.id.regionText).text = text
         var bar: android.widget.PopupWindow? = null
+        var cutouts = emptyList<Pair<Bitmap, android.graphics.Point>>()
+        var adjusting = false
+        var reopening = false
         lifecycleScope.launch {
-            val cutouts = withContext(Dispatchers.Default) {
+            cutouts = withContext(Dispatchers.Default) {
                 runCatching { SubjectCutter.cut(this@MainActivity, shot) }
                     .onFailure { android.util.Log.w("TextGrab", "Subject cut failed", it) }
                     .getOrDefault(emptyList())
@@ -677,16 +680,6 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
             binding.ocrView.highlightObjects(cutouts.map { (cut, at) ->
                 cut to android.graphics.Point(region.left + at.x, region.top + at.y)
             })
-            sheet.findViewById<View>(com.google.android.material.R.id.touch_outside)?.setOnTouchListener { _, e ->
-                val at = IntArray(2).also { binding.ocrView.getLocationOnScreen(it) }
-                val index = binding.ocrView.objectAt(e.rawX - at[0], e.rawY - at[1])
-                if (index < 0) return@setOnTouchListener false
-                if (e.actionMasked != MotionEvent.ACTION_UP) return@setOnTouchListener true
-                bar?.dismiss()
-                binding.ocrView.selectObject(index)
-                bar = showObjectBar(sheet, cutouts[index].first, found, binding.ocrView.objectBounds(index).apply { offset(at[0].toFloat(), at[1].toFloat()) })
-                true
-            }
         }
         view.findViewById<View>(R.id.regionCopy).setOnClickListener {
             lifecycleScope.launch {
@@ -737,6 +730,32 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
             sheet.dismiss()
         }
         sheet.setContentView(view)
+        sheet.findViewById<View>(com.google.android.material.R.id.touch_outside)?.setOnTouchListener { _, e ->
+            val at = IntArray(2).also { binding.ocrView.getLocationOnScreen(it) }
+            val x = e.rawX - at[0]
+            val y = e.rawY - at[1]
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) adjusting = binding.ocrView.grabEdge(x, y)
+            if (adjusting) {
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> bar?.dismiss()
+                    MotionEvent.ACTION_MOVE -> binding.ocrView.dragEdge(x, y)
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        adjusting = false
+                        reopening = true
+                        sheet.dismiss()
+                        onRegionSelected(binding.ocrView.releaseEdge())
+                    }
+                }
+                return@setOnTouchListener true
+            }
+            val index = binding.ocrView.objectAt(x, y)
+            if (index < 0) return@setOnTouchListener false
+            if (e.actionMasked != MotionEvent.ACTION_UP) return@setOnTouchListener true
+            bar?.dismiss()
+            binding.ocrView.selectObject(index)
+            bar = showObjectBar(sheet, cutouts[index].first, found, binding.ocrView.objectBounds(index).apply { offset(at[0].toFloat(), at[1].toFloat()) })
+            true
+        }
         sheet.behavior.skipCollapsed = true
         sheet.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
         slideAwayOnBack(sheet)
@@ -767,6 +786,7 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         sheet.setOnDismissListener {
             binding.root.removeOnLayoutChangeListener(placeSheet)
             bar?.dismiss()
+            if (reopening) return@setOnDismissListener
             binding.ocrView.releaseRegion()
             slideTopBar(visible = true)
         }
