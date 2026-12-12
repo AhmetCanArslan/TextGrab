@@ -56,7 +56,6 @@ import com.arslan.textgrab.databinding.ActivityMainBinding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -75,8 +74,6 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         private const val SPRING_TENSION = 2.5f
         private const val SPRING_MS = 320L
         private const val STATE_CAMERA_OPEN = "camera_open"
-
-        private const val SELECTION_POLL_MS = 200L
 
         private const val BACK_PEEK = 0.4f
         private const val SHEET_SLIDE_MS = 220L
@@ -98,6 +95,7 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
     private var launchedWithImage = false
     private var translateJob: Job? = null
     private var ocrJob: Job? = null
+    private var selectionJob: Job? = null
 
     private var contentReady = false
 
@@ -284,19 +282,19 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         }
 
         binding.toolbarCopy.setOnClickListener {
-            binding.ocrView.selectedText?.let {
+            withSelectedText {
                 copyToClipboard(it)
                 binding.ocrView.clearSelection()
             }
         }
         binding.toolbarSelectAll.setOnClickListener { binding.ocrView.selectAll() }
-        binding.toolbarShare.setOnClickListener { binding.ocrView.selectedText?.let { shareText(it) } }
+        binding.toolbarShare.setOnClickListener { withSelectedText(::shareText) }
         binding.toolbarTranslate.setOnClickListener {
             val lines = binding.ocrView.selectedLines ?: return@setOnClickListener
             binding.ocrView.clearSelection()
             translateScreen(lines)
         }
-        binding.toolbarSearch.setOnClickListener { binding.ocrView.selectedText?.let { searchWeb(it) } }
+        binding.toolbarSearch.setOnClickListener { withSelectedText(::searchWeb) }
 
         onBackPressedDispatcher.addCallback(this) {
             when {
@@ -580,7 +578,6 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
             binding.ocrView.setContent(bitmap, result, reading.codes)
             val refined = OcrEngine.refine(bitmap, reading)
             if (refined != null) {
-                while (binding.ocrView.hasSelection()) delay(SELECTION_POLL_MS)
                 currentResult = refined
                 binding.ocrView.setContent(bitmap, refined, reading.codes)
             } else if (result.isEmpty && reading.codes.isEmpty()) {
@@ -647,6 +644,14 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
 
         clearViewerContent()
         if (closes) closeScreen() else showHome()
+    }
+
+    private fun withSelectedText(action: (String) -> Unit) {
+        selectionJob?.cancel()
+        selectionJob = lifecycleScope.launch {
+            ocrJob?.join()
+            binding.ocrView.selectedText?.let(action)
+        }
     }
 
     override fun onSelectionChanged(text: String?) {

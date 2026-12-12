@@ -295,14 +295,22 @@ class SelectableOcrView @JvmOverloads constructor(
 
     fun setContent(bmp: Bitmap, ocr: OcrEngine.Result, qr: List<QrScanner.Code> = emptyList()) {
         val sameImage = bitmap === bmp
+        val index = LineIndex(ocr.words)
+        val oldWords = result?.words.orEmpty()
+        val moved = { word: Int ->
+            oldWords.getOrNull(word)?.box?.let { index.nearestWord(it.centerX(), it.centerY()) } ?: -1
+        }
+        val start = moved(selStart)
+        val end = moved(selEnd)
+        dragAnchorWord = moved(dragAnchorWord)
         bitmap = bmp
         result = ocr
-        lines = LineIndex(ocr.words)
+        lines = index
         codes = qr
         lineColorCache = null
         if (!sameImage) backdrop = if (capturePreview) BlurredBackdrop(bmp) else null
-        selStart = -1
-        selEnd = -1
+        selStart = min(start, end)
+        selEnd = max(start, end)
         translations = null
         if (!sameImage && width > 0 && height > 0) resetFit()
         invalidate()

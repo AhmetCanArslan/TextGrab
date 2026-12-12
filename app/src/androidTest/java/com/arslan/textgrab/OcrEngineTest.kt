@@ -28,5 +28,17 @@ class OcrEngineTest {
     fun mixedScripts() = assertReads("mixed.png", "Привет", "сегодня", "Hello world", "Bakışı", "مرحبا بكم", "العربية")
 
     @Test
+    fun cyrillicAndLatinInOneLine() = assertReads(
+        "cyrillic_latin.png",
+        "Android 15+ со стандартным AOSP-",
+        "LSPosed (API 93+ с поддержкой",
+        "Включённый штатный Circle to Search",
+        "Работает на AOSP и",
+        "Telegram app and tap Настройки",
+        "Hello world, this is plain English text",
+        "Bakışı değişen öğrenci şöyle düşündü",
+    )
+
+    @Test
     fun isolatedArabicLetters() = assertReads("arabic.png", "ك", "ن", "ق", "خ")
 }

@@ -13,6 +13,7 @@ class ScriptOcr private constructor(
     private val model: String,
     val margin: Float,
     private val lookAlikes: String,
+    private val latinTwins: String,
     private val isScript: (Char) -> Boolean,
 ) {
     class Line(val box: RectF, val words: List<Pair<String, RectF>>, val blockId: Int, val confidence: Float)
@@ -24,14 +25,21 @@ class ScriptOcr private constructor(
 
         private const val SHORT_LINE_CONFIDENCE = 0.9f
 
-        val ARABIC = ScriptOcr("arabic", margin = -0.1f, lookAlikes = "") {
+        val ARABIC = ScriptOcr("arabic", margin = -0.1f, lookAlikes = "", latinTwins = "") {
             it.code.let { c ->
                 c in 0x0600..0x06FF || c in 0x0750..0x077F || c in 0x08A0..0x08FF ||
                     c in 0xFB50..0xFDFF || c in 0xFE70..0xFEFF
             }
         }
 
-        val CYRILLIC = ScriptOcr("cyrillic", margin = 0.17f, lookAlikes = "АВЕЗКМНОРСТУХЅІЈасеорухзкмнтвѕіј") { it.code in 0x0400..0x052F }
+        val CYRILLIC = ScriptOcr(
+            "cyrillic",
+            margin = 0.17f,
+            lookAlikes = "АВЕЗКМНОРСТУХІасеорухзікмнтвЅЈѕј",
+            latinTwins = "ABE3KMHOPCTYXIaceopyx3i",
+        ) { it.code in 0x0400..0x052F }
+
+        private val LETTERS = Regex("\\p{L}+")
 
         val all = listOf(ARABIC, CYRILLIC)
 
@@ -45,7 +53,7 @@ class ScriptOcr private constructor(
             withContext(Dispatchers.Default) {
                 argb(bitmap) { pixels ->
                     all.map { script ->
-                        async { script to script.blocks(boxes.mapNotNull { PaddleOcr.recognize(context, script.model, pixels, it) }.mapNotNull(script::accept)) }
+                        async { script to script.blocks(boxes.mapNotNull { PaddleOcr.recognize(context, script.model, pixels, it) }.map(script::unmix).mapNotNull(script::accept)) }
                     }.awaitAll()
                 }
             }
@@ -62,7 +70,25 @@ class ScriptOcr private constructor(
     }
 
     fun isDistinct(line: Line): Boolean =
-        line.words.any { w -> w.first.any { isScript(it) && it !in lookAlikes } }
+        line.words.any { it.first.any(::isDistinct) }
+
+    private fun isDistinct(c: Char): Boolean = isScript(c) && c !in lookAlikes
+
+    private fun unmix(line: Line): Line =
+        Line(line.box, line.words.map { (text, box) -> LETTERS.replace(text) { unmix(it.value) } to box }, line.blockId, line.confidence)
+
+    private fun unmix(letters: String): String {
+        val distinct = letters.any(::isDistinct)
+        val foreign = letters.any { !isScript(it) && it !in latinTwins }
+        return when {
+            letters.none(isScript) || distinct && foreign -> letters
+            foreign -> swap(letters, lookAlikes, latinTwins)
+            else -> swap(letters, latinTwins, lookAlikes)
+        }
+    }
+
+    private fun swap(letters: String, from: String, to: String): String =
+        letters.map { to.getOrElse(from.indexOf(it)) { _ -> it } }.joinToString("")
 
     private fun blocks(lines: List<Line>): List<Line> {
         val sorted = lines.sortedBy { it.box.top }
@@ -78,13 +104,15 @@ class ScriptOcr private constructor(
         val words = line.words
         val confidence = line.confidence
         if (confidence < MIN_LINE_CONFIDENCE) return null
-        val text = words.joinToString("") { it.first }
+        val (native, foreign) = words.map { it.first }.partition { it.any(isScript) }
+        if (foreign.any { it.any(Char::isLetter) } && !isDistinct(line)) return null
+        val text = native.joinToString("")
         val letters = text.count { it.isLetter() }
-        val native = text.count(isScript)
-        if (letters == 0 || native * 2 < letters) return null
+        val count = text.count(isScript)
+        if (letters == 0 || count * 2 < letters) return null
         val purity = if (confidence < SURE_LINE_CONFIDENCE) 0.9f else 0.7f
-        if (native < 3 || native < purity * text.length) return null
-        if (native < 4 && confidence < SHORT_LINE_CONFIDENCE) return null
+        if (count < 3 || count < purity * text.length) return null
+        if (count < 4 && confidence < SHORT_LINE_CONFIDENCE) return null
         return line
     }
 }

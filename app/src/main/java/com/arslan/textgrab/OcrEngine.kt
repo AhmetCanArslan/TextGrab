@@ -276,7 +276,10 @@ object OcrEngine {
                 if (isIconRow(words, lineConf / words.size)) continue
 
                 val lineBox = RectF(words[0].second).apply { words.forEach { union(it.second) } }
-                lines.add(Line(lineBox, words, blockId, lineConf / words.size))
+                val weakest = line.elements
+                    .filter { e -> e.confidence > 0f && e.text.count { it.isLetterOrDigit() } >= 3 }
+                    .minOfOrNull { it.confidence }
+                lines.add(Line(lineBox, words, blockId, weakest ?: (lineConf / words.size)))
             }
         }
         val mean = if (confCount > 0) confSum / confCount else 1f
