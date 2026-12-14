@@ -12,8 +12,8 @@ android {
         applicationId = "com.arslan.textgrab"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "3.3"
+        versionCode = 10
+        versionName = "3.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -60,7 +60,7 @@ android {
 
     splits {
         abi {
-            isEnable = true
+            isEnable = gradle.startParameter.taskNames.none { it.contains("bundle") }
             reset()
             include("arm64-v8a", "armeabi-v7a")
             isUniversalApk = false
