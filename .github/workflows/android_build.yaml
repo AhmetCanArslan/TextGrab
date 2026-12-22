@@ -26,6 +26,11 @@ jobs:
         distribution: 'temurin'
         cache: 'gradle'
 
+    - name: Add .debug suffix to package name
+      run: |
+        sed -i 's/buildTypes {/& debug { applicationIdSuffix = ".debug" }/' app/build.gradle.kts
+        sed -i 's/targetPackage="com.arslan.textgrab"/targetPackage="com.arslan.textgrab.debug"/' app/src/main/res/xml/shortcuts.xml
+
     - name: Build debug APK
       run: ./gradlew :app:assembleDebug
 
