@@ -40,5 +40,30 @@ class OcrEngineTest {
     )
 
     @Test
+    fun cyrillicAndLatinJoinedBySymbols() = assertReads(
+        "cyrillic_latin_symbols.png",
+        "absolute-гений",
+        "умный-smart",
+        "шалом(how/are/you)хых",
+        "красный_scary_жучара",
+        "мальчик_28",
+        "25_дверей",
+        "SQL-инъекция",
+        "тудак-sudak-наперекосяк",
+        "число=number",
+        "string+облигация",
+        "35+девяносто",
+        "35+девяносто+35+ninety",
+        "четырнадцать^2",
+    )
+
+    @Test
+    fun cyrillicThatLooksLatin() = assertReads(
+        "cyrillic_look_alikes.png",
+        "тест.txt", "место.txt", "вместе", "текст", "тесто", "Место встречи", "нет", "Вова", "совет", "нам", "Тест", "Нет, так",
+        "YouTube", "GitHub", "eBay", "WhatsApp", "LaTeX.txt", "OnePlus KB", "PayPal", "eMMC", "eKYC", "McKay", "MacKay",
+    )
+
+    @Test
     fun isolatedArabicLetters() = assertReads("arabic.png", "ك", "ن", "ق", "خ")
 }

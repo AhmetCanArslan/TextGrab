@@ -103,6 +103,8 @@ object OcrEngine {
 
     private const val SCRIPT_KEEP_MS = 60_000L
 
+    private val WORD_PART = Regex("[\\p{L}\\p{N}]{3,}")
+
     private val cjkOptions = listOf(
         ChineseTextRecognizerOptions.Builder().build(),
         JapaneseTextRecognizerOptions.Builder().build(),
@@ -187,10 +189,10 @@ object OcrEngine {
 
     private suspend fun recognize(bitmap: Bitmap): List<Line> {
         val image = InputImage.fromBitmap(bitmap, 0)
-        var best = score(latin().run(image))
+        var best = score(bitmap, latin().run(image))
         if (best.lines.isEmpty() || best.meanConfidence < LATIN_TRUSTED_CONFIDENCE) {
             for (options in cjkOptions) {
-                val candidate = TextRecognition.getClient(options).use { score(it.run(image)) }
+                val candidate = TextRecognition.getClient(options).use { score(bitmap, it.run(image)) }
                 if (candidate.score > best.score) best = candidate
             }
         }
@@ -248,7 +250,7 @@ object OcrEngine {
                 .addOnFailureListener { cont.resumeWithException(it) }
         }
 
-    private fun score(text: Text): Scored {
+    private fun score(bitmap: Bitmap, text: Text): Scored {
         val lines = ArrayList<Line>()
         var score = 0f
         var confSum = 0f
@@ -260,7 +262,7 @@ object OcrEngine {
                 var lineConf = 0f
                 for (e in line.elements) {
                     val box = e.boundingBox ?: continue
-                    val t = e.text.trim()
+                    val t = CyrillicLookAlikes.restore(bitmap, e).trim()
 
                     val conf = e.confidence.takeIf { it > 0f }
                     if (conf != null) {
@@ -277,13 +279,21 @@ object OcrEngine {
 
                 val lineBox = RectF(words[0].second).apply { words.forEach { union(it.second) } }
                 val weakest = line.elements
-                    .filter { e -> e.confidence > 0f && e.text.count { it.isLetterOrDigit() } >= 3 }
-                    .minOfOrNull { it.confidence }
+                    .filter { it.confidence > 0f }
+                    .flatMap(::partConfidences)
+                    .minOrNull()
                 lines.add(Line(lineBox, words, blockId, weakest ?: (lineConf / words.size)))
             }
         }
         val mean = if (confCount > 0) confSum / confCount else 1f
         return Scored(lines, score, mean)
+    }
+
+    private fun partConfidences(element: Text.Element): List<Float> {
+        val letters = element.symbols.joinToString("") { it.text.take(1) }
+        return WORD_PART.findAll(letters)
+            .map { part -> element.symbols.slice(part.range).map { it.confidence }.average().toFloat() }
+            .toList()
     }
 
     private fun isNoise(t: String, conf: Float?, inText: Boolean): Boolean {

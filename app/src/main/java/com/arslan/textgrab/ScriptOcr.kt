@@ -41,6 +41,8 @@ class ScriptOcr private constructor(
 
         private val LETTERS = Regex("\\p{L}+")
 
+        private val SYMBOLS = Regex("[^\\p{L}\\p{M}\\p{N}\\p{InArabic}]+")
+
         val all = listOf(ARABIC, CYRILLIC)
 
         suspend fun detect(context: Context, bitmap: Bitmap): List<Rect> = withContext(Dispatchers.Default) {
@@ -78,13 +80,10 @@ class ScriptOcr private constructor(
         Line(line.box, line.words.map { (text, box) -> LETTERS.replace(text) { unmix(it.value) } to box }, line.blockId, line.confidence)
 
     private fun unmix(letters: String): String {
-        val distinct = letters.any(::isDistinct)
-        val foreign = letters.any { !isScript(it) && it !in latinTwins }
-        return when {
-            letters.none(isScript) || distinct && foreign -> letters
-            foreign -> swap(letters, lookAlikes, latinTwins)
-            else -> swap(letters, latinTwins, lookAlikes)
-        }
+        if (letters.none(isScript)) return letters
+        if (letters.all { isScript(it) || it in latinTwins }) return swap(letters, latinTwins, lookAlikes)
+        val latin = swap(swap(letters, lookAlikes, latinTwins), "ги", "ru")
+        return if (latin.any(::isDistinct)) letters else latin
     }
 
     private fun swap(letters: String, from: String, to: String): String =
@@ -104,7 +103,7 @@ class ScriptOcr private constructor(
         val words = line.words
         val confidence = line.confidence
         if (confidence < MIN_LINE_CONFIDENCE) return null
-        val (native, foreign) = words.map { it.first }.partition { it.any(isScript) }
+        val (native, foreign) = words.flatMap { it.first.split(SYMBOLS) }.partition { it.any(isScript) }
         if (foreign.any { it.any(Char::isLetter) } && !isDistinct(line)) return null
         val text = native.joinToString("")
         val letters = text.count { it.isLetter() }
