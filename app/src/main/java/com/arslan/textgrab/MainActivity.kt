@@ -268,6 +268,12 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
             }
         }
 
+        binding.rowContactDeveloper.setOnClickListener {
+            val address = getString(R.string.contact_developer_email)
+            val subject = Uri.encode(getString(R.string.contact_developer_subject))
+            runCatching { startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$address?subject=$subject"))) }
+                .onFailure { Snackbar.make(binding.root, R.string.contact_developer_no_app, Snackbar.LENGTH_SHORT).show() }
+        }
         binding.rowDonate.setOnClickListener {
             runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.buymeacoffee_url)))) }
         }

@@ -114,6 +114,9 @@
     <string name="region_saved">Resimler klasörüne kaydedildi</string>
     <string name="region_save_failed">Görsel kaydedilemedi</string>
     <string name="section_support">Destek</string>
+    <string name="contact_developer">Geliştiriciyle iletişime geç</string>
+    <string name="contact_developer_description">Geri bildirim gönder veya sorun bildir</string>
+    <string name="contact_developer_no_app">E-posta uygulaması bulunamadı</string>
     <string name="donate">Bana bir kahve ısmarla</string>
     <string name="donate_summary">TextGrab\'ın ücretsiz ve reklamsız kalmasına destek ol</string>
     <string name="color_tap_to_copy">Kopyalamak için dokun</string>

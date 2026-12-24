@@ -398,6 +398,34 @@
             </com.google.android.material.listitem.ListItemCardView>
 
             <com.google.android.material.listitem.ListItemCardView
+                android:id="@+id/rowContactDeveloper"
+                style="@style/ListItemCard"
+                app:shapeAppearance="@style/ShapeAppearance.Material3.ListItem.Middle">
+
+                <LinearLayout style="@style/ListItemRow">
+
+                    <ImageView
+                        style="@style/ListItemLeadingIcon"
+                        android:src="@drawable/ic_mail" />
+
+                    <LinearLayout style="@style/ListItemTextGroup">
+
+                        <TextView
+                            style="@style/ListItemLabel"
+                            android:text="@string/contact_developer" />
+
+                        <TextView
+                            style="@style/ListItemSupportingText"
+                            android:text="@string/contact_developer_description" />
+                    </LinearLayout>
+
+                    <ImageView
+                        style="@style/ListItemTrailingIcon"
+                        android:src="@drawable/ic_chevron_right" />
+                </LinearLayout>
+            </com.google.android.material.listitem.ListItemCardView>
+
+            <com.google.android.material.listitem.ListItemCardView
                 android:id="@+id/rowDonate"
                 style="@style/ListItemCard"
                 app:shapeAppearance="@style/ShapeAppearance.Material3.ListItem.Last">

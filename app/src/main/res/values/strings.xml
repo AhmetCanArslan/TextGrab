@@ -115,6 +115,11 @@
     <string name="region_saved">Saved to Pictures</string>
     <string name="region_save_failed">Could not save the image</string>
     <string name="section_support">Support</string>
+    <string name="contact_developer_email" translatable="false">ahmetcanarslandev@gmail.com</string>
+    <string name="contact_developer_subject" translatable="false">"TextGrab - "</string>
+    <string name="contact_developer">Contact Developer</string>
+    <string name="contact_developer_description">Send feedback or report a problem</string>
+    <string name="contact_developer_no_app">No email app found</string>
     <string name="donate">Buy me a coffee</string>
     <string name="donate_summary">Help keep TextGrab free and ad-free</string>
     <string name="buymeacoffee_url" translatable="false">https://buymeacoffee.com/ahmetcanarslan</string>
