@@ -90,7 +90,6 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
     }
 
     private lateinit var binding: ActivityMainBinding
-    private var currentBitmap: Bitmap? = null
     private var currentResult: OcrEngine.Result? = null
     private var launchedWithImage = false
     private var translateJob: Job? = null
@@ -562,7 +561,6 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
 
         binding.topBar.translationY = 0f
         currentResult = null
-        currentBitmap = bitmap
         binding.ocrView.setImage(bitmap)
         showViewer(loading = false)
     }
@@ -624,7 +622,6 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
         binding.selectionActions.isVisible = false
         binding.ocrProgress.hide()
         binding.ocrView.clear()
-        currentBitmap = null
         currentResult = null
         translations.clear()
         translatedResult = null
@@ -698,8 +695,7 @@ open class MainActivity : AppCompatActivity(), SelectableOcrView.Listener {
 
     private suspend fun showRegionSheet(region: Rect) {
         val found = imageSearchApps()
-        val source = currentBitmap ?: return
-        val shot = Bitmap.createBitmap(source, region.left, region.top, region.width(), region.height())
+        val shot = binding.ocrView.snapshot(region) ?: return
         val sheet = BottomSheetDialog(this)
         val view = layoutInflater.inflate(R.layout.sheet_region, null)
         val text = currentResult?.textIn(RectF(region)).orEmpty()

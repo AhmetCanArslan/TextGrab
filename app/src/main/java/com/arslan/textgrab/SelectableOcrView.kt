@@ -592,7 +592,10 @@ class SelectableOcrView @JvmOverloads constructor(
         val colors = overlayColors
         val styles = overlayStyles
         if (t != null && colors != null && styles != null && overlayAlpha > 0f) {
-            drawTranslations(canvas, r, t, colors, styles)
+            canvas.save()
+            canvas.concat(imageMatrix)
+            drawTranslations(canvas, r, t, colors, styles, overlayAlpha)
+            canvas.restore()
             if (selStart != -1) drawSelection(canvas, r)
         } else if (selStart == -1) drawHints(canvas, r) else drawSelection(canvas, r)
         canvas.restoreToCount(layer)
@@ -989,16 +992,28 @@ class SelectableOcrView @JvmOverloads constructor(
         return out
     }
 
+    fun snapshot(region: Rect): Bitmap? {
+        val shot = Bitmap.createBitmap(bitmap ?: return null, region.left, region.top, region.width(), region.height())
+        val r = result ?: return shot
+        val t = translations ?: return shot
+        val colors = overlayColors ?: return shot
+        val styles = overlayStyles ?: return shot
+        val translated = shot.copy(Bitmap.Config.ARGB_8888, true)
+        val canvas = Canvas(translated)
+        canvas.translate(-region.left.toFloat(), -region.top.toFloat())
+        drawTranslations(canvas, r, t, colors, styles, 1f)
+        return translated
+    }
+
     private fun drawTranslations(
         canvas: Canvas,
         r: OcrEngine.Result,
         texts: List<String?>,
         colors: List<Pair<Int, Int>>,
         styles: List<Pair<Float, Float>>,
+        opacity: Float,
     ) {
-        val alpha = (overlayAlpha * 255f).toInt().coerceIn(0, 255)
-        canvas.save()
-        canvas.concat(imageMatrix)
+        val alpha = (opacity * 255f).toInt().coerceIn(0, 255)
         val inBlock = BooleanArray(r.lineBoxes.size)
         for (b in overlayBlocks) {
             val pad = b.layout.paint.textSize * 0.15f
@@ -1046,7 +1061,6 @@ class SelectableOcrView @JvmOverloads constructor(
             }
             canvas.drawText(text, x, baseline, overlayTextPaint)
         }
-        canvas.restore()
     }
 
     private fun isRtl(text: String): Boolean {
