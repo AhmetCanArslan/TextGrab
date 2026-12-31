@@ -4,22 +4,30 @@ Select, copy and translate the text of anything on your Android screen, like
 iOS Live Text or Circle to Search. Recognition runs on your device and needs
 no Google Play services.
 
-| Capture any screen | Select like native text | Translate in place |
-|---|---|---|
-| ![Captured screen shown as an inset preview](screenshots/capture.png) | ![Two lines selected with handles and a copy toolbar](screenshots/select.png) | ![The same screen translated from German to English](screenshots/translate.png) |
-
-## Install
-
-Download the latest APK from
-[Releases](https://github.com/AhmetCanArslan/TextGrab/releases). Requires
-Android 8.0. Before Android 11, screen capture asks for the system's capture
-permission on first use and shows a notification while it is on.
+<p align="center">
+  <a href="https://play.google.com/store/apps/details?id=com.arslan.textgrab">
+    <img alt="Get it on Google Play" src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" width="250" />
+  </a>
+</p>
 
 <p align="center">
   <a href="https://www.buymeacoffee.com/ahmetcanarslan">
     <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" width="220" />
   </a>
 </p>
+
+| Capture any screen | Select like native text | Translate in place |
+|---|---|---|
+| ![Captured screen shown as an inset preview](screenshots/capture.png) | ![Two lines selected with handles and a copy toolbar](screenshots/select.png) | ![The same screen translated from German to English](screenshots/translate.png) |
+
+## Install
+
+Get it on
+[Google Play](https://play.google.com/store/apps/details?id=com.arslan.textgrab)
+or download the latest APK from
+[Releases](https://github.com/AhmetCanArslan/TextGrab/releases). Requires
+Android 8.0. Before Android 11, screen capture asks for the system's capture
+permission on first use and shows a notification while it is on.
 
 ## Setup
 
@@ -75,9 +83,6 @@ your own API key.
 **Recognition:** Latin-script languages, Chinese, Japanese, Korean, Arabic and
 Cyrillic. Devanagari is not recognized yet.
 
-Arabic and Cyrillic are read with Tesseract, since ML Kit cannot read them. It
-runs in the background on every image; ML Kit's text can be used meanwhile.
-
 **Translation:** about 60 languages on device; cloud engines cover whatever
 the service supports.
 
@@ -100,8 +105,6 @@ name, `com.arslan.textgrab`, lets it install next to the original.
 The source code is under the [MIT License](LICENSE). The bundled ML Kit SDKs
 and models are proprietary Google software, used under the
 [ML Kit Terms of Service](https://developers.google.com/ml-kit/terms).
-Arabic recognition uses [Tesseract](https://github.com/tesseract-ocr/tesseract)
-through [Tesseract4Android](https://github.com/adaptech-cz/Tesseract4Android)
-and the `ara` model from
-[tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast), all under the
-Apache License 2.0.
+Arabic and Cyrillic recognition uses
+[PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) models (Apache License
+2.0) on [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT License).
